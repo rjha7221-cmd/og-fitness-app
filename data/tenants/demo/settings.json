@@ -1,21 +1,21 @@
 {
-  "ownerName": "Rishi Jha",
-  "gymName": "OG Fitness Elite",
+  "ownerName": "Demo Owner",
+  "gymName": "Apex Demo Fitness",
   "phone": "9876543210",
-  "email": "owner@ogfitness.com",
-  "address": "City Center, Main Road",
+  "email": "demo@gymdesk.in",
+  "address": "Indore, India",
   "profileImage": "",
   "morningTiming": "06:00 AM - 11:30 AM",
   "eveningTiming": "04:30 PM - 10:00 PM",
-  "upiId": "ogfitness@upi",
-  "standeeUrl": "https://og-fitness-app.onrender.com/punch.html",
+  "upiId": "gym@upi",
+  "standeeUrl": "",
   "autoCheckoutMinutes": 90,
   "whatsapp": {
     "autoSendEnabled": true,
     "sendHour": 9,
     "instanceId": "",
     "token": "",
-    "testPhone": "7440858141"
+    "testPhone": "9876543210"
   },
   "plans": [
     {
@@ -42,5 +42,6 @@
       "price": 11999,
       "durationDays": 365
     }
-  ]
+  ],
+  "gymId": "demo"
 }

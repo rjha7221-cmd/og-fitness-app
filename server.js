@@ -19,6 +19,67 @@ function getLocalIpAddress() {
   return 'localhost';
 }
 
+// ==========================================
+// Security: Password Hashing & Signed Tokens
+// ==========================================
+function hashPassword(plainText) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(plainText), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(plainText, storedHash) {
+  if (!plainText || !storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  try {
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    const derivedBuf = crypto.scryptSync(String(plainText), salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch (e) {
+    return false;
+  }
+}
+
+function toBase64Url(str) {
+  return Buffer.from(str, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(b64) {
+  let s = b64.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Buffer.from(s, 'base64').toString('utf8');
+}
+
+function createAuthToken(payload, secret, ttlDays = 7) {
+  const fullPayload = {
+    ...payload,
+    iat: Date.now(),
+    exp: Date.now() + ttlDays * 24 * 60 * 60 * 1000
+  };
+  const encoded = toBase64Url(JSON.stringify(fullPayload));
+  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${encoded}.${sig}`;
+}
+
+function verifyAuthToken(token, secret) {
+  if (!token || !secret || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  try {
+    const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+    const payload = JSON.parse(fromBase64Url(encoded));
+    if (payload.exp && Date.now() > payload.exp) return null;
+    return payload;
+  } catch (e) {
+    return null;
+  }
+}
+
 // Store active Server-Sent Events clients scoped by gymId
 let sseClients = [];
 
@@ -164,25 +225,36 @@ const SAAS_CONFIG_FILE = path.join(SAAS_DIR, 'config.json');
 const SAAS_TENANTS_FILE = path.join(SAAS_DIR, 'tenants.json');
 const SAAS_LEADS_FILE = path.join(SAAS_DIR, 'leads.json');
 
-const DEFAULT_SAAS_CONFIG = {
-  brandName: 'GymDesk',
-  tagline: 'Smart Gym CRM & Auto-WhatsApp Platform',
-  superAdminPin: process.env.SUPERADMIN_PIN || '744085',
-  sellerName: 'Rishi Jha',
-  sellerPhone: '7440858141',
-  sellerUpi: 'gymdesk@upi',
-  yearlyPrice: 4000,
-  trialDays: 14
-};
-
 function getSaasConfig() {
+  let cfg = null;
   if (fs.existsSync(SAAS_CONFIG_FILE)) {
     try {
-      return { ...DEFAULT_SAAS_CONFIG, ...JSON.parse(fs.readFileSync(SAAS_CONFIG_FILE, 'utf8')) };
+      cfg = JSON.parse(fs.readFileSync(SAAS_CONFIG_FILE, 'utf8'));
     } catch (e) {}
   }
-  fs.writeFileSync(SAAS_CONFIG_FILE, JSON.stringify(DEFAULT_SAAS_CONFIG, null, 2), 'utf8');
-  return DEFAULT_SAAS_CONFIG;
+
+  if (!cfg) cfg = {};
+  let dirty = false;
+
+  if (!cfg.brandName) { cfg.brandName = 'GymDesk'; dirty = true; }
+  if (!cfg.tagline) { cfg.tagline = 'Smart Gym CRM & Auto-WhatsApp Platform'; dirty = true; }
+  if (!cfg.sellerName) { cfg.sellerName = 'Rishi Jha'; dirty = true; }
+  if (!cfg.sellerPhone) { cfg.sellerPhone = '7440858141'; dirty = true; }
+  if (!cfg.sellerUpi) { cfg.sellerUpi = 'gymdesk@upi'; dirty = true; }
+  if (!cfg.yearlyPrice) { cfg.yearlyPrice = 4000; dirty = true; }
+  if (!cfg.trialDays) { cfg.trialDays = 14; dirty = true; }
+  if (!cfg.jwtSecret) { cfg.jwtSecret = crypto.randomBytes(32).toString('hex'); dirty = true; }
+  if (!cfg.superAdminUsername) { cfg.superAdminUsername = 'rishi'; dirty = true; }
+  if (!cfg.superAdminPasswordHash) {
+    const defaultPass = process.env.SUPERADMIN_PASSWORD || 'Rishi@7440';
+    cfg.superAdminPasswordHash = hashPassword(defaultPass);
+    dirty = true;
+  }
+
+  if (dirty) {
+    fs.writeFileSync(SAAS_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+  }
+  return cfg;
 }
 
 function saveSaasConfig(cfg) {
@@ -231,8 +303,8 @@ function sanitizeGymId(rawId) {
 
 function getDefaultSettingsForTenant(tenant) {
   const gymId = tenant ? tenant.gymId : 'demo';
-  const gymName = tenant ? tenant.gymName : 'Demo Fitness Club';
-  const ownerName = tenant ? tenant.ownerName : 'Gym Owner';
+  const gymName = tenant ? tenant.gymName : 'Apex Demo Fitness';
+  const ownerName = tenant ? tenant.ownerName : 'Demo Owner';
   const phone = tenant ? tenant.phone : '9876543210';
   const email = tenant ? tenant.email : 'owner@gymdesk.in';
 
@@ -281,52 +353,217 @@ function getTenantPaths(gymId) {
   };
 }
 
-// Bootstrap SaaS config & migrate legacy single-tenant data into 'demo' tenant seamlessly
+function seedFreshDemoWorkspace() {
+  const todayStr = getTodayStrIST();
+  const inTwoDays = addDaysToDateStr(todayStr, 2);
+  const sixDaysAgo = addDaysToDateStr(todayStr, -6);
+  const monthAgo = addDaysToDateStr(todayStr, -28);
+
+  const demoMembers = [
+    {
+      id: 'GD-1001',
+      name: 'Rahul Sharma',
+      phone: '9811223344',
+      gender: 'Male',
+      age: 26,
+      dob: '1999-' + todayStr.slice(5), // Today birthday for live demo showcase!
+      paymentMode: 'UPI',
+      planId: 'p2',
+      planName: '3 Months Strength',
+      joinDate: todayStr,
+      expiryDate: addDaysToDateStr(todayStr, 90),
+      feesTotal: 3999,
+      feesPaid: 3999,
+      status: 'Active',
+      notes: 'Demo active member'
+    },
+    {
+      id: 'GD-1002',
+      name: 'Priya Patel',
+      phone: '9822334455',
+      gender: 'Female',
+      age: 24,
+      dob: '2001-05-14',
+      paymentMode: 'Cash',
+      planId: 'p1',
+      planName: '1 Month Essential',
+      joinDate: monthAgo,
+      expiryDate: inTwoDays,
+      feesTotal: 1499,
+      feesPaid: 1499,
+      status: 'Active',
+      notes: 'Expiring in 2 days demo'
+    },
+    {
+      id: 'GD-1003',
+      name: 'Amit Verma',
+      phone: '9833445566',
+      gender: 'Male',
+      age: 29,
+      dob: '1997-08-20',
+      paymentMode: 'UPI',
+      planId: 'p3',
+      planName: '6 Months Pro Athlete',
+      joinDate: sixDaysAgo,
+      expiryDate: addDaysToDateStr(todayStr, 174),
+      feesTotal: 6999,
+      feesPaid: 5000,
+      status: 'Active',
+      notes: 'Demo absent 6 days'
+    }
+  ];
+
+  const demoAttendance = [
+    {
+      id: 'att-demo-1',
+      date: todayStr,
+      memberId: 'GD-1001',
+      memberName: 'Rahul Sharma',
+      checkInTime: '07:15 AM',
+      checkOutTime: null,
+      status: 'On Floor'
+    },
+    {
+      id: 'att-demo-2',
+      date: sixDaysAgo,
+      memberId: 'GD-1003',
+      memberName: 'Amit Verma',
+      checkInTime: '06:30 PM',
+      checkOutTime: '07:45 PM',
+      status: 'Completed'
+    }
+  ];
+
+  const demoExpenses = [
+    {
+      id: 'exp-demo-1',
+      title: 'Gym Rent (Demo)',
+      category: 'Rent',
+      amount: 18000,
+      date: todayStr,
+      paymentMode: 'Bank Transfer',
+      notes: 'Monthly hall rent'
+    },
+    {
+      id: 'exp-demo-2',
+      title: 'Electricity Bill (Demo)',
+      category: 'Electricity',
+      amount: 3200,
+      date: todayStr,
+      paymentMode: 'UPI',
+      notes: 'AC & lighting'
+    }
+  ];
+
+  const demoSettings = getDefaultSettingsForTenant({
+    gymId: 'demo',
+    gymName: 'Apex Demo Fitness',
+    ownerName: 'Demo Owner',
+    phone: '9876543210',
+    email: 'demo@gymdesk.in',
+    city: 'Indore'
+  });
+
+  saveStoredMembers('demo', demoMembers);
+  saveStoredAttendance('demo', demoAttendance);
+  saveStoredExpenses('demo', demoExpenses);
+  saveStoredSettings('demo', demoSettings);
+}
+
+// Bootstrap SaaS config, separate Rishi's real gym from demo, and create real hashed credentials
 function bootstrapSaasDatabase() {
   getSaasConfig();
   let tenants = getTenants();
 
-  if (tenants.length === 0) {
-    const demoTenant = {
-      gymId: 'demo',
-      gymName: 'Demo Fitness Club',
+  // Check if Rishi's private gym ('og-fitness') exists yet
+  let rishiTenant = tenants.find(t => t.gymId === 'og-fitness');
+  if (!rishiTenant) {
+    rishiTenant = {
+      gymId: 'og-fitness',
+      gymName: 'OG Fitness Elite',
       ownerName: 'Rishi Jha',
+      username: 'rishi',
       phone: '7440858141',
-      email: 'demo@gymdesk.in',
+      email: 'owner@ogfitness.com',
       city: 'Indore',
       planType: 'Yearly',
       yearlyFee: 4000,
       totalRevenuePaid: 4000,
+      licenseKey: 'GD-OGF-2027',
+      passwordHash: hashPassword('Rishi@2026'),
+      status: 'Active',
+      createdAt: getTodayStrIST(),
+      expiryDate: '2027-12-31',
+      isDemo: false
+    };
+    tenants.push(rishiTenant);
+
+    // Migrate Rishi's real data from legacy root data/*.json into data/tenants/og-fitness/
+    const rishiPaths = getTenantPaths('og-fitness');
+    const legacyMap = [
+      { legacy: path.join(DATA_DIR, 'members.json'), target: rishiPaths.membersFile, fallback: [] },
+      { legacy: path.join(DATA_DIR, 'attendance.json'), target: rishiPaths.attendanceFile, fallback: [] },
+      { legacy: path.join(DATA_DIR, 'expenses.json'), target: rishiPaths.expensesFile, fallback: [] },
+      { legacy: path.join(DATA_DIR, 'settings.json'), target: rishiPaths.settingsFile, fallback: getDefaultSettingsForTenant(rishiTenant) }
+    ];
+    legacyMap.forEach(({ legacy, target, fallback }) => {
+      if (!fs.existsSync(target)) {
+        if (fs.existsSync(legacy)) {
+          try { fs.copyFileSync(legacy, target); return; } catch (e) {}
+        }
+        fs.writeFileSync(target, JSON.stringify(fallback, null, 2), 'utf8');
+      }
+    });
+  }
+
+  // Ensure demo tenant exists with clean sample data (NOT Rishi's private data!)
+  let demoTenant = tenants.find(t => t.gymId === 'demo');
+  const demoNeedsCleanSeed = !demoTenant || demoTenant.ownerName === 'Rishi Jha' || !demoTenant.passwordHash;
+  if (!demoTenant) {
+    demoTenant = {
+      gymId: 'demo',
+      gymName: 'Apex Demo Fitness',
+      ownerName: 'Demo Owner',
+      username: 'demo',
+      phone: '9876543210',
+      email: 'demo@gymdesk.in',
+      city: 'Indore',
+      planType: 'Demo',
+      yearlyFee: 0,
+      totalRevenuePaid: 0,
       licenseKey: 'GD-DEMO-2027',
-      pin: '1234',
+      passwordHash: hashPassword('demo123'),
       status: 'Active',
       createdAt: getTodayStrIST(),
       expiryDate: '2030-12-31',
       isDemo: true
     };
-    tenants = [demoTenant];
-    saveTenants(tenants);
+    tenants.unshift(demoTenant);
+  } else if (demoNeedsCleanSeed) {
+    demoTenant.gymName = 'Apex Demo Fitness';
+    demoTenant.ownerName = 'Demo Owner';
+    demoTenant.username = 'demo';
+    demoTenant.phone = '9876543210';
+    demoTenant.email = 'demo@gymdesk.in';
+    demoTenant.planType = 'Demo';
+    demoTenant.yearlyFee = 0;
+    demoTenant.totalRevenuePaid = 0;
+    if (!demoTenant.passwordHash) demoTenant.passwordHash = hashPassword('demo123');
   }
 
-  const demoPaths = getTenantPaths('demo');
-  const legacyMap = [
-    { legacy: path.join(DATA_DIR, 'members.json'), target: demoPaths.membersFile, fallback: [] },
-    { legacy: path.join(DATA_DIR, 'attendance.json'), target: demoPaths.attendanceFile, fallback: [] },
-    { legacy: path.join(DATA_DIR, 'expenses.json'), target: demoPaths.expensesFile, fallback: [] },
-    { legacy: path.join(DATA_DIR, 'settings.json'), target: demoPaths.settingsFile, fallback: getDefaultSettingsForTenant(tenants[0]) }
-  ];
-
-  legacyMap.forEach(({ legacy, target, fallback }) => {
-    if (!fs.existsSync(target)) {
-      if (fs.existsSync(legacy)) {
-        try {
-          fs.copyFileSync(legacy, target);
-          return;
-        } catch (e) {}
-      }
-      fs.writeFileSync(target, JSON.stringify(fallback, null, 2), 'utf8');
+  // Ensure every existing tenant has username & passwordHash
+  tenants.forEach(t => {
+    if (!t.username) t.username = t.gymId;
+    if (!t.passwordHash) {
+      t.passwordHash = hashPassword(t.pin || '1234');
     }
   });
+
+  saveTenants(tenants);
+
+  if (demoNeedsCleanSeed) {
+    seedFreshDemoWorkspace();
+  }
 
   if (!fs.existsSync(SAAS_LEADS_FILE)) {
     saveLeads([]);
@@ -358,6 +595,12 @@ function isTenantAccessAllowed(gymId) {
     return { allowed: false, reason: 'EXPIRED', tenant, daysLeft, message: 'Aapka ₹4,000 Yearly Plan expire ho chuka hai.' };
   }
   return { allowed: true, tenant, daysLeft };
+}
+
+function sanitizeTenantForPublicResponse(t) {
+  if (!t) return null;
+  const { passwordHash, pin, ...safe } = t;
+  return safe;
 }
 
 // Tenant-Scoped Data Getters & Savers
@@ -470,49 +713,27 @@ function generateExpiryReminderText(member, gymName, gymPhone, daysRemaining) {
 async function processDailyWhatsAppReminders(gymId, forceAll = false) {
   const settings = getStoredSettings(gymId);
   const wa = settings.whatsapp || {};
-
   if (!wa.instanceId || !wa.token) {
     return { success: false, error: 'WhatsApp Gateway instanceId or token not configured' };
   }
 
   const members = getStoredMembers(gymId);
   const todayStr = getTodayStrIST();
-
-  const results = {
-    totalChecked: members.length,
-    sentCount: 0,
-    skippedCount: 0,
-    errors: []
-  };
+  const results = { totalChecked: members.length, sentCount: 0, skippedCount: 0, errors: [] };
 
   for (const m of members) {
-    if (!m.expiryDate || !m.phone) {
-      results.skippedCount++;
-      continue;
-    }
-
-    if (!forceAll && m.lastReminderDate === todayStr) {
-      results.skippedCount++;
-      continue;
-    }
+    if (!m.expiryDate || !m.phone) { results.skippedCount++; continue; }
+    if (!forceAll && m.lastReminderDate === todayStr) { results.skippedCount++; continue; }
 
     const expDate = new Date(m.expiryDate);
-    const diffTime = expDate - new Date(todayStr);
-    const daysRemaining = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    const isTarget = (daysRemaining <= 2 && daysRemaining >= -7);
-
-    if (!isTarget) {
-      results.skippedCount++;
-      continue;
-    }
+    const daysRemaining = Math.ceil((expDate - new Date(todayStr)) / (1000 * 60 * 60 * 24));
+    if (!(daysRemaining <= 2 && daysRemaining >= -7)) { results.skippedCount++; continue; }
 
     const message = generateExpiryReminderText(m, settings.gymName, settings.phone, daysRemaining);
-
     try {
       await sendWhatsAppViaUltraMsg(wa.instanceId, wa.token, m.phone, message);
       m.lastReminderDate = todayStr;
       results.sentCount++;
-
       broadcastToClients(gymId, {
         type: 'WHATSAPP_AUTO_SENT',
         data: {
@@ -528,10 +749,7 @@ async function processDailyWhatsAppReminders(gymId, forceAll = false) {
     }
   }
 
-  if (results.sentCount > 0) {
-    saveStoredMembers(gymId, members);
-  }
-
+  if (results.sentCount > 0) saveStoredMembers(gymId, members);
   return { success: true, ...results };
 }
 
@@ -548,8 +766,7 @@ async function processDailyBirthdayWishes(gymId) {
   let sent = 0;
   for (const m of members) {
     if (!m.dob || !m.phone) continue;
-    const memberMonthDay = m.dob.slice(5);
-    if (memberMonthDay === currentMonthDay && m.lastBirthdayWishYear !== currentYear) {
+    if (m.dob.slice(5) === currentMonthDay && m.lastBirthdayWishYear !== currentYear) {
       const wishText =
         `🎉 *HAPPY BIRTHDAY ${m.name.toUpperCase()} JI!* 🎂\n\n` +
         `${settings.gymName || 'Gym'} family ki taraf se aapko janamdin ki dher saari shubhkamnayein!\n\n` +
@@ -571,15 +788,11 @@ async function processDailyBirthdayWishes(gymId) {
             sentTime: new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })
           }
         });
-      } catch (e) {
-        console.error(`[Birthday Engine][${gymId}] Error:`, e.message);
-      }
+      } catch (e) {}
     }
   }
 
-  if (sent > 0) {
-    saveStoredMembers(gymId, members);
-  }
+  if (sent > 0) saveStoredMembers(gymId, members);
   return { success: true, sent };
 }
 
@@ -595,8 +808,8 @@ function startDailyReminderScheduler() {
         lastAutoSendDate = todayStr;
         const tenants = getTenants();
         for (const t of tenants) {
-          if (t.status !== 'Active') continue;
-          if (!t.isDemo && getDaysDiff(t.expiryDate) < 0) continue;
+          if (t.status !== 'Active' || t.isDemo) continue;
+          if (getDaysDiff(t.expiryDate) < 0) continue;
 
           const settings = getStoredSettings(t.gymId);
           const wa = settings.whatsapp || {};
@@ -635,22 +848,57 @@ function sendJson(res, statusCode, data) {
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': 'Content-Type, X-Gym-Id, X-Admin-Pin',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Gym-Id',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
   });
   res.end(JSON.stringify(data));
 }
 
-function verifySuperAdmin(req) {
+function extractToken(req, parsedUrl) {
+  const auth = req.headers['authorization'] || '';
+  if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
+  if (parsedUrl && parsedUrl.searchParams.get('token')) return parsedUrl.searchParams.get('token');
+  return '';
+}
+
+function verifyAdminRequest(req, parsedUrl) {
   const cfg = getSaasConfig();
-  const provided = req.headers['x-admin-pin'] || '';
-  return provided && String(provided) === String(cfg.superAdminPin);
+  const token = extractToken(req, parsedUrl);
+  const payload = verifyAuthToken(token, cfg.jwtSecret);
+  return (payload && payload.role === 'superadmin') ? payload : null;
+}
+
+function verifyTenantAuth(req, parsedUrl, gymId) {
+  if (gymId === 'demo') return { role: 'owner', gymId: 'demo', isDemo: true };
+  const cfg = getSaasConfig();
+  const token = extractToken(req, parsedUrl);
+  const payload = verifyAuthToken(token, cfg.jwtSecret);
+  if (payload && payload.role === 'owner' && payload.gymId === gymId) {
+    return payload;
+  }
+  return null;
 }
 
 function generateLicenseKey() {
   const part1 = crypto.randomBytes(2).toString('hex').toUpperCase();
   const part2 = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `GD-${part1}-${part2}`;
+}
+
+function generateUsername(gymName, tenants) {
+  const base = String(gymName || 'gym')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(0, 10) || 'gym';
+  let candidate = base + Math.floor(10 + Math.random() * 89);
+  while (tenants.some(t => (t.username || '').toLowerCase() === candidate)) {
+    candidate = base + Math.floor(100 + Math.random() * 899);
+  }
+  return candidate;
+}
+
+function generateStrongPassword() {
+  return 'GD@' + Math.floor(1000 + Math.random() * 8999);
 }
 
 function generateGymSlug(gymName) {
@@ -670,7 +918,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Gym-Id, X-Admin-Pin',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Gym-Id',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
     });
     res.end();
@@ -700,7 +948,9 @@ const server = http.createServer(async (req, res) => {
         gymName: String(payload.gymName).trim(),
         ownerName: String(payload.ownerName || 'Gym Owner').trim(),
         phone: String(payload.phone).replace(/\D/g, ''),
+        email: String(payload.email || '').trim(),
         city: String(payload.city || '').trim(),
+        preferredPassword: String(payload.preferredPassword || '').trim(),
         planInterest: payload.planInterest || 'Yearly Plan (₹4,000/yr)',
         status: 'New',
         createdAt: new Date().toISOString(),
@@ -714,43 +964,52 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Real Gym Owner Login (Username / Phone / Email / License Key + Password)
   if (pathname === '/api/auth/gym-login' && req.method === 'POST') {
     try {
-      const { identifier, pin, licenseKey } = await readJsonBody(req);
+      const { identifier, password, isDemoLaunch } = await readJsonBody(req);
+      const cfg = getSaasConfig();
       const tenants = getTenants();
 
       let tenant = null;
-      if (licenseKey) {
-        const cleanKey = String(licenseKey).trim().toUpperCase();
-        tenant = tenants.find(t => (t.licenseKey || '').toUpperCase() === cleanKey);
+      if (isDemoLaunch) {
+        tenant = tenants.find(t => t.gymId === 'demo' && t.isDemo);
       } else if (identifier) {
         const cleanId = String(identifier).trim().toLowerCase();
         const cleanDigits = cleanId.replace(/\D/g, '');
         tenant = tenants.find(t =>
+          (t.username && t.username.toLowerCase() === cleanId) ||
           t.gymId.toLowerCase() === cleanId ||
           (t.licenseKey && t.licenseKey.toLowerCase() === cleanId) ||
           (t.email && t.email.toLowerCase() === cleanId) ||
-          (cleanDigits && t.phone && t.phone.replace(/\D/g, '') === cleanDigits)
+          (cleanDigits && cleanDigits.length >= 8 && t.phone && t.phone.replace(/\D/g, '') === cleanDigits)
         );
       }
 
       if (!tenant) {
-        return sendJson(res, 401, { success: false, error: 'Gym account ya License Key nahi mili. Kripya details check karein.' });
+        return sendJson(res, 401, { success: false, error: 'Invalid Login ID! Username, Phone ya License Key check karein.' });
       }
 
-      // If logging in via identifier+pin, verify PIN (unless licenseKey matched directly)
-      if (!licenseKey) {
-        if (!pin || String(pin).trim() !== String(tenant.pin)) {
-          return sendJson(res, 401, { success: false, error: 'Galat PIN / Password! Kripya dobara try karein.' });
+      if (!isDemoLaunch) {
+        if (!password || !verifyPassword(password, tenant.passwordHash)) {
+          return sendJson(res, 401, { success: false, error: 'Galat Password! Kripya sahi password daalein.' });
         }
       }
+
+      const token = createAuthToken({
+        role: 'owner',
+        gymId: tenant.gymId,
+        username: tenant.username || tenant.gymId,
+        isDemo: !!tenant.isDemo
+      }, cfg.jwtSecret, 7);
 
       const daysRemaining = getDaysDiff(tenant.expiryDate);
       const isExpired = !tenant.isDemo && daysRemaining < 0;
 
       return sendJson(res, 200, {
         success: true,
-        tenant,
+        token,
+        tenant: sanitizeTenantForPublicResponse(tenant),
         daysRemaining,
         isExpired,
         isSuspended: tenant.status === 'Suspended',
@@ -761,7 +1020,45 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Change Gym Owner Username / Password inside CRM Settings
+  if (pathname === '/api/auth/change-password' && req.method === 'POST') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!auth || auth.isDemo) {
+      return sendJson(res, 403, { success: false, error: 'Sirf registered gym owners apna password badal sakte hain.' });
+    }
+    try {
+      const { currentPassword, newPassword, newUsername } = await readJsonBody(req);
+      const tenants = getTenants();
+      const tenant = tenants.find(t => t.gymId === gymId);
+      if (!tenant) return sendJson(res, 404, { success: false, error: 'Account not found' });
+
+      if (!verifyPassword(currentPassword, tenant.passwordHash)) {
+        return sendJson(res, 401, { success: false, error: 'Purana password galat hai!' });
+      }
+      if (!newPassword || String(newPassword).length < 4) {
+        return sendJson(res, 400, { success: false, error: 'Naya password kam se kam 4 characters ka hona chahiye.' });
+      }
+
+      if (newUsername && String(newUsername).trim()) {
+        const cleanUser = String(newUsername).trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+        if (tenants.some(t => t.gymId !== gymId && (t.username || '').toLowerCase() === cleanUser)) {
+          return sendJson(res, 400, { success: false, error: 'Ye Username kisi aur ne liya hua hai.' });
+        }
+        tenant.username = cleanUser;
+      }
+
+      tenant.passwordHash = hashPassword(newPassword);
+      saveTenants(tenants);
+      return sendJson(res, 200, { success: true, username: tenant.username, message: 'Login ID & Password successfully updated!' });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   if (pathname === '/api/tenant/status' && req.method === 'GET') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!auth) return sendJson(res, 401, { success: false, error: 'Unauthorized: Please login again' });
+
     const check = isTenantAccessAllowed(gymId);
     if (!check.tenant) {
       return sendJson(res, 404, { success: false, error: 'Tenant not found', sellerInfo: getPublicSellerInfo() });
@@ -770,7 +1067,7 @@ const server = http.createServer(async (req, res) => {
       success: true,
       allowed: check.allowed,
       reason: check.reason || 'ACTIVE',
-      tenant: check.tenant,
+      tenant: sanitizeTenantForPublicResponse(check.tenant),
       daysRemaining: check.daysLeft,
       isExpired: !check.tenant.isDemo && check.daysLeft < 0,
       isSuspended: check.tenant.status === 'Suspended',
@@ -783,27 +1080,45 @@ const server = http.createServer(async (req, res) => {
   // ------------------------------------------
   if (pathname === '/api/admin/login' && req.method === 'POST') {
     try {
-      const { pin } = await readJsonBody(req);
+      const { username, password } = await readJsonBody(req);
       const cfg = getSaasConfig();
-      if (!pin || String(pin).trim() !== String(cfg.superAdminPin)) {
-        return sendJson(res, 401, { success: false, error: 'Galat SuperAdmin Master PIN!' });
+      const validUser = username && (
+        String(username).trim().toLowerCase() === String(cfg.superAdminUsername).toLowerCase() ||
+        String(username).trim().toLowerCase() === 'admin'
+      );
+      if (!validUser || !verifyPassword(password, cfg.superAdminPasswordHash)) {
+        return sendJson(res, 401, { success: false, error: 'Galat SuperAdmin Username ya Password!' });
       }
-      return sendJson(res, 200, { success: true, config: cfg });
+
+      const token = createAuthToken({
+        role: 'superadmin',
+        username: cfg.superAdminUsername
+      }, cfg.jwtSecret, 7);
+
+      return sendJson(res, 200, {
+        success: true,
+        token,
+        admin: {
+          username: cfg.superAdminUsername,
+          sellerName: cfg.sellerName
+        }
+      });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
   }
 
   if (pathname === '/api/admin/dashboard' && req.method === 'GET') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
 
     const cfg = getSaasConfig();
+    const { superAdminPasswordHash, jwtSecret, ...safeConfig } = cfg;
     const tenants = getTenants().map(t => {
       const members = getStoredMembers(t.gymId);
       const daysRemaining = getDaysDiff(t.expiryDate);
       const isExpired = !t.isDemo && daysRemaining < 0;
       return {
-        ...t,
+        ...sanitizeTenantForPublicResponse(t),
         memberCount: members.length,
         daysRemaining,
         isExpired
@@ -820,7 +1135,7 @@ const server = http.createServer(async (req, res) => {
 
     return sendJson(res, 200, {
       success: true,
-      config: cfg,
+      config: safeConfig,
       tenants,
       leads,
       stats: {
@@ -835,7 +1150,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/tenants' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const payload = await readJsonBody(req);
       const cfg = getSaasConfig();
@@ -849,11 +1164,19 @@ const server = http.createServer(async (req, res) => {
       const planType = payload.planType || 'Yearly';
       const durationDays = parseInt(payload.durationDays) || (planType === 'Trial' ? (cfg.trialDays || 14) : 365);
       const fee = planType === 'Trial' ? 0 : (parseFloat(payload.yearlyFee) || cfg.yearlyPrice || 4000);
-      const pin = String(payload.pin || '1234').trim();
 
       if (!gymName || !phone) {
         return sendJson(res, 400, { success: false, error: 'Gym Name aur Phone Number required hain.' });
       }
+
+      let username = String(payload.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+      if (!username) {
+        username = generateUsername(gymName, tenants);
+      } else if (tenants.some(t => (t.username || '').toLowerCase() === username)) {
+        return sendJson(res, 400, { success: false, error: `Username "${username}" pehle se registered hai.` });
+      }
+
+      const plainPassword = String(payload.password || '').trim() || generateStrongPassword();
 
       let gymId = generateGymSlug(gymName);
       while (tenants.some(t => t.gymId === gymId)) {
@@ -867,6 +1190,7 @@ const server = http.createServer(async (req, res) => {
         gymId,
         gymName,
         ownerName,
+        username,
         phone,
         email,
         city,
@@ -874,7 +1198,7 @@ const server = http.createServer(async (req, res) => {
         yearlyFee: fee,
         totalRevenuePaid: fee,
         licenseKey: generateLicenseKey(),
-        pin,
+        passwordHash: hashPassword(plainPassword),
         status: 'Active',
         createdAt: todayStr,
         expiryDate,
@@ -884,14 +1208,11 @@ const server = http.createServer(async (req, res) => {
       tenants.unshift(newTenant);
       saveTenants(tenants);
 
-      // Initialize tenant workspace files immediately
-      const p = getTenantPaths(gymId);
       saveStoredMembers(gymId, []);
       saveStoredAttendance(gymId, []);
       saveStoredExpenses(gymId, []);
       saveStoredSettings(gymId, getDefaultSettingsForTenant(newTenant));
 
-      // If created from a lead, mark lead converted
       if (payload.leadId) {
         const leads = getLeads();
         const lead = leads.find(l => l.id === payload.leadId);
@@ -901,14 +1222,40 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      return sendJson(res, 200, { success: true, tenant: newTenant });
+      return sendJson(res, 200, {
+        success: true,
+        tenant: sanitizeTenantForPublicResponse(newTenant),
+        generatedCredentials: {
+          username,
+          password: plainPassword,
+          licenseKey: newTenant.licenseKey,
+          gymId: newTenant.gymId
+        }
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/admin/tenants/reset-password' && req.method === 'POST') {
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    try {
+      const { gymId: targetId, newPassword } = await readJsonBody(req);
+      const tenants = getTenants();
+      const tenant = tenants.find(t => t.gymId === targetId);
+      if (!tenant) return sendJson(res, 404, { success: false, error: 'Gym tenant nahi mila' });
+
+      const plainPassword = String(newPassword || '').trim() || generateStrongPassword();
+      tenant.passwordHash = hashPassword(plainPassword);
+      saveTenants(tenants);
+      return sendJson(res, 200, { success: true, username: tenant.username, password: plainPassword, licenseKey: tenant.licenseKey });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
   }
 
   if (pathname === '/api/admin/tenants/renew' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const { gymId: targetId, days, amount } = await readJsonBody(req);
       const cfg = getSaasConfig();
@@ -928,14 +1275,14 @@ const server = http.createServer(async (req, res) => {
       tenant.totalRevenuePaid = (parseFloat(tenant.totalRevenuePaid) || 0) + renewAmount;
 
       saveTenants(tenants);
-      return sendJson(res, 200, { success: true, tenant });
+      return sendJson(res, 200, { success: true, tenant: sanitizeTenantForPublicResponse(tenant) });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
   }
 
   if (pathname === '/api/admin/tenants/toggle-status' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const { gymId: targetId } = await readJsonBody(req);
       const tenants = getTenants();
@@ -945,14 +1292,14 @@ const server = http.createServer(async (req, res) => {
 
       tenant.status = tenant.status === 'Suspended' ? 'Active' : 'Suspended';
       saveTenants(tenants);
-      return sendJson(res, 200, { success: true, tenant });
+      return sendJson(res, 200, { success: true, tenant: sanitizeTenantForPublicResponse(tenant) });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
   }
 
   if (pathname === '/api/admin/tenants/delete' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const { gymId: targetId } = await readJsonBody(req);
       if (targetId === 'demo') return sendJson(res, 400, { success: false, error: 'Demo workspace delete nahi kiya ja sakta.' });
@@ -972,7 +1319,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/leads/delete' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const { leadId } = await readJsonBody(req);
       const leads = getLeads().filter(l => l.id !== leadId);
@@ -984,7 +1331,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/admin/config' && req.method === 'POST') {
-    if (!verifySuperAdmin(req)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
     try {
       const payload = await readJsonBody(req);
       const current = getSaasConfig();
@@ -994,10 +1341,12 @@ const server = http.createServer(async (req, res) => {
         sellerPhone: payload.sellerPhone || current.sellerPhone,
         sellerUpi: payload.sellerUpi || current.sellerUpi,
         yearlyPrice: parseFloat(payload.yearlyPrice) || current.yearlyPrice,
-        superAdminPin: payload.superAdminPin ? String(payload.superAdminPin).trim() : current.superAdminPin
+        superAdminUsername: payload.superAdminUsername ? String(payload.superAdminUsername).trim().toLowerCase() : current.superAdminUsername,
+        superAdminPasswordHash: payload.newPassword ? hashPassword(payload.newPassword) : current.superAdminPasswordHash
       };
       saveSaasConfig(updated);
-      return sendJson(res, 200, { success: true, config: updated });
+      const { superAdminPasswordHash, jwtSecret, ...safeConfig } = updated;
+      return sendJson(res, 200, { success: true, config: safeConfig });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
@@ -1012,21 +1361,21 @@ const server = http.createServer(async (req, res) => {
     const hostHeader = req.headers.host || `${localIp}:${PORT}`;
     const proto = req.headers['x-forwarded-proto'] || (hostHeader.includes('onrender.com') ? 'https' : 'http');
     const autoPunchUrl = `${proto}://${hostHeader}/punch.html?gym=${gymId}`;
-    const deskPunchUrl = (settings.standeeUrl && settings.standeeUrl.trim() && gymId === 'demo')
-      ? settings.standeeUrl.trim()
-      : autoPunchUrl;
 
     return sendJson(res, 200, {
       localIp,
       port: PORT,
       gymId,
-      deskPunchUrl,
-      standeeUrl: deskPunchUrl,
+      deskPunchUrl: autoPunchUrl,
+      standeeUrl: autoPunchUrl,
       localhostPunchUrl: `http://localhost:${PORT}/punch.html?gym=${gymId}`
     });
   }
 
   if (pathname === '/api/events' && req.method === 'GET') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!auth) return sendJson(res, 401, { success: false, error: 'Unauthorized SSE' });
+
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
@@ -1044,17 +1393,87 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Gate write/private endpoints if subscription is expired or suspended
-  if (pathname.startsWith('/api/members') || pathname.startsWith('/api/attendance') || pathname.startsWith('/api/expenses') || pathname.startsWith('/api/settings') || pathname.startsWith('/api/whatsapp') || pathname === '/api/punch') {
+  // Public Standee Punch & Safe Read Endpoints vs Authenticated Owner Endpoints
+  if (pathname === '/api/members' && req.method === 'GET') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    const members = getStoredMembers(gymId);
+    if (!auth) {
+      // Unauthenticated: allow safe public standee punch lookup (only id, name, planName, expiryDate)
+      if (parsedUrl.searchParams.get('mode') === 'standee') {
+        return sendJson(res, 200, members.map(m => ({
+          id: m.id,
+          name: m.name,
+          planName: m.planName,
+          expiryDate: m.expiryDate
+        })));
+      }
+      return sendJson(res, 401, { success: false, error: 'Unauthorized: Login required' });
+    }
+    return sendJson(res, 200, members);
+  }
+
+  if (pathname === '/api/settings' && req.method === 'GET') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    const settings = getStoredSettings(gymId);
+    if (!auth) {
+      if (parsedUrl.searchParams.get('mode') === 'standee') {
+        return sendJson(res, 200, { gymName: settings.gymName, address: settings.address });
+      }
+      return sendJson(res, 401, { success: false, error: 'Unauthorized: Login required' });
+    }
+    return sendJson(res, 200, settings);
+  }
+
+  if (pathname === '/api/punch' && req.method === 'POST') {
+    const access = isTenantAccessAllowed(gymId);
+    if (!access.allowed) {
+      return sendJson(res, 403, { success: false, code: access.reason, error: access.message });
+    }
+    try {
+      const payload = await readJsonBody(req);
+      const attendance = getStoredAttendance(gymId);
+      const todayStr = getTodayStrIST();
+      const existing = attendance.find(a => (a.date === todayStr || a.date === payload.date) && a.memberId === payload.memberId && !a.checkOutTime);
+
+      if (existing && payload.punchType === 'Check-Out') {
+        existing.checkOutTime = payload.punchTime;
+        existing.status = 'Completed';
+      } else if (!existing) {
+        attendance.unshift({
+          id: 'att-' + Date.now(),
+          date: payload.date || todayStr,
+          memberId: payload.memberId,
+          memberName: payload.memberName,
+          checkInTime: payload.punchTime,
+          checkOutTime: payload.punchType === 'Check-Out' ? payload.punchTime : null,
+          status: payload.punchType === 'Check-Out' ? 'Completed' : 'On Floor'
+        });
+      }
+      saveStoredAttendance(gymId, attendance);
+      broadcastToClients(gymId, { type: 'MEMBER_PUNCH', data: payload, timestamp: new Date().toISOString() });
+      return sendJson(res, 200, { success: true, message: 'Punch recorded and broadcasted' });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // All remaining tenant CRM routes require Owner Auth + Active Subscription
+  const isProtectedTenantRoute =
+    pathname.startsWith('/api/members') ||
+    pathname.startsWith('/api/attendance') ||
+    pathname.startsWith('/api/expenses') ||
+    pathname.startsWith('/api/settings') ||
+    pathname.startsWith('/api/whatsapp');
+
+  if (isProtectedTenantRoute) {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!auth) {
+      return sendJson(res, 401, { success: false, error: 'Session invalid ya expired. Kripya login karein.' });
+    }
     const access = isTenantAccessAllowed(gymId);
     if (!access.allowed && req.method === 'POST') {
       return sendJson(res, 403, { success: false, code: access.reason, error: access.message });
     }
-  }
-
-  // Members CRUD
-  if (pathname === '/api/members' && req.method === 'GET') {
-    return sendJson(res, 200, getStoredMembers(gymId));
   }
 
   if (pathname === '/api/members' && req.method === 'POST') {
@@ -1064,12 +1483,7 @@ const server = http.createServer(async (req, res) => {
       const filtered = members.filter(m => m.id !== member.id);
       filtered.unshift(member);
       saveStoredMembers(gymId, filtered);
-
-      broadcastToClients(gymId, {
-        type: 'MEMBER_ADDED',
-        data: member,
-        timestamp: new Date().toISOString()
-      });
+      broadcastToClients(gymId, { type: 'MEMBER_ADDED', data: member, timestamp: new Date().toISOString() });
       return sendJson(res, 200, { success: true, member });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -1096,11 +1510,6 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Settings
-  if (pathname === '/api/settings' && req.method === 'GET') {
-    return sendJson(res, 200, getStoredSettings(gymId));
-  }
-
   if (pathname === '/api/settings' && req.method === 'POST') {
     try {
       const payload = await readJsonBody(req);
@@ -1108,7 +1517,6 @@ const server = http.createServer(async (req, res) => {
       const updated = { ...current, ...payload };
       saveStoredSettings(gymId, updated);
 
-      // Sync gymName/ownerName/phone back to tenant registry for SuperAdmin accuracy
       const tenants = getTenants();
       const t = tenants.find(item => item.gymId === gymId);
       if (t && !t.isDemo) {
@@ -1125,44 +1533,8 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Attendance & Punch
   if (pathname === '/api/attendance' && req.method === 'GET') {
     return sendJson(res, 200, getStoredAttendance(gymId));
-  }
-
-  if (pathname === '/api/punch' && req.method === 'POST') {
-    try {
-      const payload = await readJsonBody(req);
-      const attendance = getStoredAttendance(gymId);
-      const todayStr = getTodayStrIST();
-      const existing = attendance.find(a => (a.date === todayStr || a.date === payload.date) && a.memberId === payload.memberId && !a.checkOutTime);
-
-      if (existing && payload.punchType === 'Check-Out') {
-        existing.checkOutTime = payload.punchTime;
-        existing.status = 'Completed';
-      } else if (!existing) {
-        attendance.unshift({
-          id: 'att-' + Date.now(),
-          date: payload.date || todayStr,
-          memberId: payload.memberId,
-          memberName: payload.memberName,
-          checkInTime: payload.punchTime,
-          checkOutTime: payload.punchType === 'Check-Out' ? payload.punchTime : null,
-          status: payload.punchType === 'Check-Out' ? 'Completed' : 'On Floor'
-        });
-      }
-      saveStoredAttendance(gymId, attendance);
-
-      broadcastToClients(gymId, {
-        type: 'MEMBER_PUNCH',
-        data: payload,
-        timestamp: new Date().toISOString()
-      });
-
-      return sendJson(res, 200, { success: true, message: 'Punch recorded and broadcasted' });
-    } catch (err) {
-      return sendJson(res, 400, { success: false, error: err.message });
-    }
   }
 
   if (pathname === '/api/attendance/clear-floor' && req.method === 'POST') {
@@ -1225,24 +1597,19 @@ const server = http.createServer(async (req, res) => {
       const payload = await readJsonBody(req);
       const settings = getStoredSettings(gymId);
       const wa = settings.whatsapp || {};
-
       if (!wa.instanceId || !wa.token) {
         return sendJson(res, 400, { success: false, error: 'UltraMsg Gateway connect nahi hai. Settings me Instance ID & Token fill karein.' });
       }
-
       const members = getStoredMembers(gymId);
       const member = members.find(m => m.id === payload.memberId);
       if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
 
       const todayStr = getTodayStrIST();
-      const expDate = new Date(member.expiryDate);
-      const daysRemaining = Math.ceil((expDate - new Date(todayStr)) / (1000 * 60 * 60 * 24));
+      const daysRemaining = Math.ceil((new Date(member.expiryDate) - new Date(todayStr)) / (1000 * 60 * 60 * 24));
       const message = generateExpiryReminderText(member, settings.gymName, settings.phone, daysRemaining);
-
       const resp = await sendWhatsAppViaUltraMsg(wa.instanceId, wa.token, member.phone, message);
       member.lastReminderDate = todayStr;
       saveStoredMembers(gymId, members);
-
       return sendJson(res, 200, { success: true, message: `WhatsApp reminder sent to ${member.name}!`, data: resp });
     } catch (err) {
       return sendJson(res, 500, { success: false, error: err.message });
@@ -1254,10 +1621,7 @@ const server = http.createServer(async (req, res) => {
       const { phone, message, title } = await readJsonBody(req);
       const settings = getStoredSettings(gymId);
       const wa = settings.whatsapp || {};
-
-      if (!phone || !message) {
-        return sendJson(res, 400, { success: false, error: 'Phone number aur message required hain.' });
-      }
+      if (!phone || !message) return sendJson(res, 400, { success: false, error: 'Phone number aur message required hain.' });
       if (!wa.instanceId || !wa.token) {
         return sendJson(res, 400, { success: false, error: 'UltraMsg Gateway connect nahi hai. Settings me credentials save karein ya 1-Click WhatsApp use karein.' });
       }
@@ -1290,7 +1654,6 @@ const server = http.createServer(async (req, res) => {
       const expenses = getStoredExpenses(gymId);
       expenses.unshift(expense);
       saveStoredExpenses(gymId, expenses);
-
       broadcastToClients(gymId, { type: 'EXPENSE_ADDED', data: expense });
       return sendJson(res, 200, { success: true, expense });
     } catch (err) {
@@ -1326,7 +1689,6 @@ const server = http.createServer(async (req, res) => {
       incoming.forEach((item, index) => {
         const amount = parseFloat(item.amount) || 0;
         if (amount <= 0 || !item.title) return;
-
         const expense = {
           id: item.id || `exp-${now}-${index}-${Math.floor(Math.random() * 1000)}`,
           title: String(item.title).trim(),
@@ -1345,9 +1707,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const expenses = getStoredExpenses(gymId);
-      const updated = [...validExpenses, ...expenses];
-      saveStoredExpenses(gymId, updated);
-
+      saveStoredExpenses(gymId, [...validExpenses, ...expenses]);
       broadcastToClients(gymId, { type: 'EXPENSES_BULK_IMPORTED', data: { count: validExpenses.length, totalAmount } });
       return sendJson(res, 200, { success: true, count: validExpenses.length, totalAmount, expenses: validExpenses });
     } catch (err) {

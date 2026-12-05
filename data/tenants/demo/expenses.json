@@ -1,1 +1,20 @@
-﻿[]
+[
+  {
+    "id": "exp-demo-1",
+    "title": "Gym Rent (Demo)",
+    "category": "Rent",
+    "amount": 18000,
+    "date": "2026-12-05",
+    "paymentMode": "Bank Transfer",
+    "notes": "Monthly hall rent"
+  },
+  {
+    "id": "exp-demo-2",
+    "title": "Electricity Bill (Demo)",
+    "category": "Electricity",
+    "amount": 3200,
+    "date": "2026-12-05",
+    "paymentMode": "UPI",
+    "notes": "AC & lighting"
+  }
+]

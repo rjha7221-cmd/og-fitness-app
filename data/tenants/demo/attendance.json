@@ -1,11 +1,20 @@
 [
   {
-    "id": "att-1795340819299",
-    "date": "2026-11-22",
-    "memberId": "OG-1001",
-    "memberName": "rishi",
-    "checkInTime": "03:17 PM",
-    "checkOutTime": "04:47 PM",
-    "status": "Completed (Auto)"
+    "id": "att-demo-1",
+    "date": "2026-12-05",
+    "memberId": "GD-1001",
+    "memberName": "Rahul Sharma",
+    "checkInTime": "07:15 AM",
+    "checkOutTime": null,
+    "status": "On Floor"
+  },
+  {
+    "id": "att-demo-2",
+    "date": "2026-11-29",
+    "memberId": "GD-1003",
+    "memberName": "Amit Verma",
+    "checkInTime": "06:30 PM",
+    "checkOutTime": "07:45 PM",
+    "status": "Completed"
   }
 ]

@@ -275,7 +275,7 @@
 
     async function loadGymBranding() {
       try {
-        const res = await fetch(`/api/settings?gym=${encodeURIComponent(activeGymId)}`);
+        const res = await fetch(`/api/settings?gym=${encodeURIComponent(activeGymId)}&mode=standee`);
         if (res.ok) {
           const s = await res.json();
           if (s && s.gymName) {
@@ -296,7 +296,7 @@
       // Load from local storage or server API
       let local = JSON.parse(localStorage.getItem(cacheKey) || '[]');
       try {
-        const res = await fetch(`/api/members?gym=${encodeURIComponent(activeGymId)}`);
+        const res = await fetch(`/api/members?gym=${encodeURIComponent(activeGymId)}&mode=standee`);
         if (res.ok) {
           const apiMembers = await res.json();
           if (Array.isArray(apiMembers)) {

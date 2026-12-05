@@ -1,19 +1,39 @@
 [
   {
     "gymId": "demo",
-    "gymName": "Demo Fitness Club",
-    "ownerName": "Rishi Jha",
-    "phone": "7440858141",
+    "gymName": "Apex Demo Fitness",
+    "ownerName": "Demo Owner",
+    "phone": "9876543210",
     "email": "demo@gymdesk.in",
     "city": "Indore",
-    "planType": "Yearly",
-    "yearlyFee": 4000,
-    "totalRevenuePaid": 4000,
+    "planType": "Demo",
+    "yearlyFee": 0,
+    "totalRevenuePaid": 0,
     "licenseKey": "GD-DEMO-2027",
     "pin": "1234",
     "status": "Active",
     "createdAt": "2026-12-05",
     "expiryDate": "2030-12-31",
-    "isDemo": true
+    "isDemo": true,
+    "username": "demo",
+    "passwordHash": "ec172cdba3ba08ed2502282fae80245a:b6153bea56380d442bb96d53ed090e338650f91cc0a781932a5369f9cb7080298b1f3662c9e70a6a1f64f3688520490ca47c28382d22951394cc20b99c015b7f"
+  },
+  {
+    "gymId": "og-fitness",
+    "gymName": "OG Fitness Elite",
+    "ownerName": "Rishi Jha",
+    "username": "rishi",
+    "phone": "7440858141",
+    "email": "owner@ogfitness.com",
+    "city": "Indore",
+    "planType": "Yearly",
+    "yearlyFee": 4000,
+    "totalRevenuePaid": 4000,
+    "licenseKey": "GD-OGF-2027",
+    "passwordHash": "3f317f4e16b4746a4f81f42ec35c6955:9013f0ec40e5e123a226877fe6bb6aa4025f4dff98dddcd35dbf5e765f9a9e84e75a21fc08d02de1b5deb75efc55410f936ab1afb26c695f450185c66476b6ab",
+    "status": "Active",
+    "createdAt": "2026-12-05",
+    "expiryDate": "2027-12-31",
+    "isDemo": false
   }
 ]

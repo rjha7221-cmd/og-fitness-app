@@ -29,13 +29,13 @@ function tenantKey(baseKey) {
   return `gd_${getActiveGymId()}_${baseKey}`;
 }
 
-// Wrap fetch to automatically include X-Gym-Id on tenant API calls
+// Wrap fetch to automatically include X-Gym-Id and Bearer token on tenant API calls
 (function wrapTenantFetch() {
   const originalFetch = window.fetch.bind(window);
   window.fetch = async function(input, init = {}) {
     const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
     const isTenantApi = urlStr.startsWith('/api/') &&
-      !urlStr.startsWith('/api/auth/') &&
+      !urlStr.startsWith('/api/auth/gym-login') &&
       !urlStr.startsWith('/api/admin/') &&
       !urlStr.startsWith('/api/saas/');
 
@@ -44,11 +44,17 @@ function tenantKey(baseKey) {
       if (!headers.has('X-Gym-Id')) {
         headers.set('X-Gym-Id', getActiveGymId());
       }
+      const sess = getGymSession();
+      if (sess && sess.token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${sess.token}`);
+      }
       init = { ...init, headers };
     }
 
     const response = await originalFetch(input, init);
-    if (isTenantApi && response.status === 403) {
+    if (isTenantApi && response.status === 401 && getActiveGymId() !== 'demo') {
+      logoutGymSession();
+    } else if (isTenantApi && response.status === 403) {
       try {
         const clone = response.clone();
         const errData = await clone.json();
@@ -1642,6 +1648,17 @@ function applyGymSettings(s) {
 
   const recFooterGym = document.getElementById('receipt-footer-gym');
   if (recFooterGym) recFooterGym.textContent = s.gymName || 'our Gym';
+
+  // Security & Account tab fields
+  const sess = getGymSession();
+  const secUser = document.getElementById('sec-username');
+  const secLic = document.getElementById('settings-account-license');
+  const secCard = document.getElementById('settings-security-card');
+  if (sess) {
+    if (secUser && !secUser.value) secUser.value = sess.username || sess.gymId || '';
+    if (secLic) secLic.textContent = `License: ${sess.licenseKey || '-'}`;
+    if (secCard) secCard.classList.toggle('opacity-60', !!sess.isDemo);
+  }
 }
 
 function handleProfilePhotoUpload(event) {
@@ -2128,7 +2145,9 @@ function initRealtimeSync() {
       if (activeEventSource) {
         activeEventSource.close();
       }
-      activeEventSource = new EventSource(`/api/events?gym=${encodeURIComponent(activeGym)}`);
+      const sess = getGymSession();
+      const tokenQ = (sess && sess.token) ? `&token=${encodeURIComponent(sess.token)}` : '';
+      activeEventSource = new EventSource(`/api/events?gym=${encodeURIComponent(activeGym)}${tokenQ}`);
       activeEventSource.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
@@ -3892,63 +3911,48 @@ async function bootstrapGymAuthAndPortal() {
   const keyParam = params.get('key');
   const gymParam = params.get('gym');
 
-  // 1. Direct License Key in URL (?key=GD-XXXX-YYYY)
-  if (keyParam) {
-    try {
-      const res = await fetch('/api/auth/gym-login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ licenseKey: keyParam })
-      });
-      const data = await res.json();
-      if (data.success && data.tenant) {
-        setGymSession({ gymId: data.tenant.gymId, gymName: data.tenant.gymName, licenseKey: data.tenant.licenseKey, isDemo: !!data.tenant.isDemo });
-        hideAuthOverlay();
-        await checkTenantSubscriptionStatus();
-        await startWorkspaceRuntime();
-        return;
-      }
-    } catch (e) {}
-  }
-
-  // 2. Direct Demo Launch (?demo=true or ?demo=1)
+  // 1. Direct Demo Launch (?demo=true or ?demo=1) -> Launches isolated Apex Demo Fitness workspace
   if (demoParam === 'true' || demoParam === '1') {
-    setGymSession({ gymId: 'demo', gymName: 'Demo Fitness Club', licenseKey: 'GD-DEMO-2027', isDemo: true });
-    hideAuthOverlay();
-    await checkTenantSubscriptionStatus();
-    await startWorkspaceRuntime();
+    await launchDemoGymSession();
     return;
   }
 
-  // 3. Direct Gym ID query param if already matching or switch requested
+  // 2. If ?key= or ?gym= provided in URL, pre-fill Login ID box for owner to enter Password
   let sess = getGymSession();
-  if (gymParam && (!sess || sess.gymId !== gymParam)) {
-    // Pre-fill identifier box if they opened a specific ?gym= link without logging in
+  if ((keyParam || gymParam) && (!sess || !sess.token || (gymParam && sess.gymId !== gymParam))) {
     const idInput = document.getElementById('auth-gym-identifier');
-    if (idInput) idInput.value = gymParam;
+    if (idInput) idInput.value = keyParam || gymParam;
     showAuthOverlay();
     return;
   }
 
-  if (!sess || !sess.gymId) {
+  if (!sess || !sess.gymId || (!sess.isDemo && !sess.token)) {
     showAuthOverlay();
     return;
   }
 
   hideAuthOverlay();
-  await checkTenantSubscriptionStatus();
-  await startWorkspaceRuntime();
+  const allowed = await checkTenantSubscriptionStatus();
+  if (allowed) {
+    await startWorkspaceRuntime();
+  }
 }
 
 async function handleGymLoginSubmit(e) {
   e.preventDefault();
   const identifier = document.getElementById('auth-gym-identifier')?.value.trim();
-  const pin = document.getElementById('auth-gym-pin')?.value.trim();
+  const password = document.getElementById('auth-gym-pin')?.value.trim();
   const errBox = document.getElementById('gym-auth-error');
   const btn = document.getElementById('btn-gym-login');
 
   if (errBox) errBox.classList.add('hidden');
-  if (!identifier) return;
+  if (!identifier || !password) {
+    if (errBox) {
+      errBox.textContent = 'Kripya Login ID aur Password dono bharein.';
+      errBox.classList.remove('hidden');
+    }
+    return;
+  }
 
   if (btn) {
     btn.disabled = true;
@@ -3956,12 +3960,10 @@ async function handleGymLoginSubmit(e) {
   }
 
   try {
-    const isLicenseKey = /^GD-[A-Z0-9-]+$/i.test(identifier) && !pin;
-    const payload = isLicenseKey ? { licenseKey: identifier } : { identifier, pin };
     const res = await fetch('/api/auth/gym-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ identifier, password })
     });
     const data = await res.json();
 
@@ -3970,16 +3972,20 @@ async function handleGymLoginSubmit(e) {
     }
 
     setGymSession({
+      token: data.token,
       gymId: data.tenant.gymId,
       gymName: data.tenant.gymName,
+      username: data.tenant.username,
       licenseKey: data.tenant.licenseKey,
       isDemo: !!data.tenant.isDemo
     });
 
     hideAuthOverlay();
     showNotification(`✅ Welcome to ${data.tenant.gymName}!`, 'success');
-    await checkTenantSubscriptionStatus();
-    await startWorkspaceRuntime();
+    const allowed = await checkTenantSubscriptionStatus();
+    if (allowed) {
+      await startWorkspaceRuntime();
+    }
   } catch (err) {
     if (errBox) {
       errBox.textContent = err.message;
@@ -3994,16 +4000,77 @@ async function handleGymLoginSubmit(e) {
 }
 
 async function launchDemoGymSession() {
-  setGymSession({ gymId: 'demo', gymName: 'Demo Fitness Club', licenseKey: 'GD-DEMO-2027', isDemo: true });
+  try {
+    const res = await fetch('/api/auth/gym-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isDemoLaunch: true })
+    });
+    const data = await res.json();
+    if (res.ok && data.success && data.tenant) {
+      setGymSession({
+        token: data.token,
+        gymId: data.tenant.gymId,
+        gymName: data.tenant.gymName,
+        username: data.tenant.username,
+        licenseKey: data.tenant.licenseKey,
+        isDemo: true
+      });
+    } else {
+      setGymSession({ gymId: 'demo', gymName: 'Apex Demo Fitness', username: 'demo', licenseKey: 'GD-DEMO-2027', isDemo: true });
+    }
+  } catch (e) {
+    setGymSession({ gymId: 'demo', gymName: 'Apex Demo Fitness', username: 'demo', licenseKey: 'GD-DEMO-2027', isDemo: true });
+  }
   hideAuthOverlay();
   hideSubscriptionLockOverlay();
-  showNotification('⚡ Live Demo Gym CRM Loaded!', 'success');
+  showNotification('⚡ Live Demo Gym CRM Loaded! (Sample Demo Data)', 'success');
   await checkTenantSubscriptionStatus();
   await startWorkspaceRuntime();
 }
 
+async function handleChangeOwnerPassword() {
+  const sess = getGymSession();
+  if (!sess || sess.isDemo) {
+    showNotification('Demo account ka password change nahi kiya ja sakta. Apne real Gym account se login karein.', 'warning');
+    return;
+  }
+  const newUsername = document.getElementById('sec-username')?.value.trim();
+  const currentPassword = document.getElementById('sec-current-pass')?.value;
+  const newPassword = document.getElementById('sec-new-pass')?.value;
+
+  if (!currentPassword || !newPassword) {
+    showNotification('Kripya Current Password aur New Password dono bharein.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword, newUsername })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
+
+    if (data.username) {
+      sess.username = data.username;
+      setGymSession(sess);
+    }
+    document.getElementById('sec-current-pass').value = '';
+    document.getElementById('sec-new-pass').value = '';
+    showNotification('✅ Login ID & Password successfully updated!', 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
 function logoutGymSession() {
   localStorage.removeItem(SESSION_STORAGE_KEY);
+  if (activeEventSource) {
+    try { activeEventSource.close(); } catch (e) {}
+    activeEventSource = null;
+  }
   hideSubscriptionLockOverlay();
   const idInput = document.getElementById('auth-gym-identifier');
   const pinInput = document.getElementById('auth-gym-pin');
