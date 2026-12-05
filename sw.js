@@ -1,7 +1,9 @@
-const CACHE_NAME = 'og-fitness-v2';
+const CACHE_NAME = 'gymdesk-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
+  '/crm.html',
+  '/admin.html',
   '/punch.html',
   '/css/styles.css',
   '/css/portal.css',
@@ -49,7 +51,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
           return response;
         })
-        .catch(() => caches.match(event.request).then((res) => res || caches.match('/index.html') || caches.match('/punch.html')))
+        .catch(() => caches.match(event.request).then((res) => res || caches.match('/crm.html') || caches.match('/index.html')))
     );
     return;
   }

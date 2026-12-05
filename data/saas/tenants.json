@@ -1,0 +1,19 @@
+[
+  {
+    "gymId": "demo",
+    "gymName": "Demo Fitness Club",
+    "ownerName": "Rishi Jha",
+    "phone": "7440858141",
+    "email": "demo@gymdesk.in",
+    "city": "Indore",
+    "planType": "Yearly",
+    "yearlyFee": 4000,
+    "totalRevenuePaid": 4000,
+    "licenseKey": "GD-DEMO-2027",
+    "pin": "1234",
+    "status": "Active",
+    "createdAt": "2026-12-05",
+    "expiryDate": "2030-12-31",
+    "isDemo": true
+  }
+]

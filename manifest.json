@@ -1,12 +1,12 @@
 {
-  "name": "OG Fitness - Gym Portal & Management",
-  "short_name": "OG Fitness",
-  "description": "OG Fitness Gym Management, Member Directory, and QR Attendance Punch",
-  "start_url": "/",
+  "name": "GymDesk - Smart Gym CRM & Management SaaS",
+  "short_name": "GymDesk",
+  "description": "GymDesk - All-in-One Gym CRM, Member Directory, QR Attendance, Auto WhatsApp Reminders & Profit Tracker",
+  "start_url": "/crm.html",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
-  "theme_color": "#ea580c",
+  "theme_color": "#FD630A",
   "orientation": "any",
   "icons": [
     {
@@ -18,17 +18,17 @@
   ],
   "shortcuts": [
     {
+      "name": "Owner CRM Portal",
+      "short_name": "GymDesk CRM",
+      "description": "Open GymDesk Owner CRM Dashboard",
+      "url": "/crm.html",
+      "icons": [{ "src": "/icon.svg", "sizes": "192x192" }]
+    },
+    {
       "name": "Punch Attendance",
       "short_name": "Punch",
       "description": "Punch gym attendance instantly",
       "url": "/punch.html",
-      "icons": [{ "src": "/icon.svg", "sizes": "192x192" }]
-    },
-    {
-      "name": "Owner Dashboard",
-      "short_name": "Dashboard",
-      "description": "Open gym owner management dashboard",
-      "url": "/index.html",
       "icons": [{ "src": "/icon.svg", "sizes": "192x192" }]
     }
   ]

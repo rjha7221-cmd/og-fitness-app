@@ -1,13 +1,74 @@
-// OG Fitness - Gym Owner Management Portal Engine
+// GymDesk - Multi-Tenant Gym Owner Management CRM Engine
+
+// 0. Multi-Tenant Session & Automatic X-Gym-Id Injection
+const SESSION_STORAGE_KEY = 'gymdesk_session';
+
+function getGymSession() {
+  try {
+    return JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+
+function setGymSession(sessionObj) {
+  localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionObj));
+}
+
+function getActiveGymId() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const qGym = params.get('gym');
+    if (qGym) return qGym.toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'demo';
+  } catch (e) {}
+  const sess = getGymSession();
+  return (sess && sess.gymId) ? sess.gymId : 'demo';
+}
+
+function tenantKey(baseKey) {
+  return `gd_${getActiveGymId()}_${baseKey}`;
+}
+
+// Wrap fetch to automatically include X-Gym-Id on tenant API calls
+(function wrapTenantFetch() {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init = {}) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isTenantApi = urlStr.startsWith('/api/') &&
+      !urlStr.startsWith('/api/auth/') &&
+      !urlStr.startsWith('/api/admin/') &&
+      !urlStr.startsWith('/api/saas/');
+
+    if (isTenantApi) {
+      const headers = new Headers(init.headers || {});
+      if (!headers.has('X-Gym-Id')) {
+        headers.set('X-Gym-Id', getActiveGymId());
+      }
+      init = { ...init, headers };
+    }
+
+    const response = await originalFetch(input, init);
+    if (isTenantApi && response.status === 403) {
+      try {
+        const clone = response.clone();
+        const errData = await clone.json();
+        if (errData && (errData.code === 'EXPIRED' || errData.code === 'SUSPENDED')) {
+          checkTenantSubscriptionStatus();
+        }
+      } catch (e) {}
+    }
+    return response;
+  };
+})();
 
 // 1. Database & Initial State
 const DB_KEYS = {
-  MEMBERS: 'og_members',
-  ATTENDANCE: 'og_attendance',
-  PLANS: 'og_plans',
-  PAYMENTS: 'og_payments',
-  SETTINGS: 'og_gym_settings',
-  EXPENSES: 'og_expenses'
+  MEMBERS: 'members',
+  ATTENDANCE: 'attendance',
+  PLANS: 'plans',
+  PAYMENTS: 'payments',
+  SETTINGS: 'gym_settings',
+  EXPENSES: 'expenses'
 };
 
 function getTodayDateString() {
@@ -28,50 +89,43 @@ const DEFAULT_PLANS = [
 ];
 
 const DEFAULT_SETTINGS = {
-  ownerName: 'Rishi Jha',
-  gymName: 'OG Fitness',
+  ownerName: 'Gym Owner',
+  gymName: 'My Fitness Club',
   phone: '9876543210',
-  email: 'owner@ogfitness.com',
+  email: 'owner@gymdesk.in',
   address: 'City Center, Main Road',
   profileImage: '',
   morningTiming: '06:00 AM - 11:30 AM',
   eveningTiming: '04:30 PM - 10:00 PM',
-  upiId: 'ogfitness@upi',
+  upiId: 'gym@upi',
   plans: DEFAULT_PLANS
 };
 
 function getGymSettings() {
   try {
-    const saved = localStorage.getItem(DB_KEYS.SETTINGS);
+    const saved = localStorage.getItem(tenantKey(DB_KEYS.SETTINGS));
     if (saved) return { ...DEFAULT_SETTINGS, ...JSON.parse(saved) };
   } catch(e){}
   return DEFAULT_SETTINGS;
 }
 
 function saveGymSettingsToStorage(settings) {
-  localStorage.setItem(DB_KEYS.SETTINGS, JSON.stringify(settings));
+  localStorage.setItem(tenantKey(DB_KEYS.SETTINGS), JSON.stringify(settings));
 }
 
 // Clean Live Database Initialization
 async function initializeDatabase() {
-  if (!localStorage.getItem(DB_KEYS.PLANS)) {
-    localStorage.setItem(DB_KEYS.PLANS, JSON.stringify(DEFAULT_PLANS));
+  if (!localStorage.getItem(tenantKey(DB_KEYS.PLANS))) {
+    localStorage.setItem(tenantKey(DB_KEYS.PLANS), JSON.stringify(DEFAULT_PLANS));
   }
 
-  // Auto-switch to live mode (clear fake dummy members if present)
-  if (localStorage.getItem('og_live_mode') !== 'true') {
-    localStorage.setItem(DB_KEYS.MEMBERS, JSON.stringify([]));
-    localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify([]));
-    localStorage.setItem('og_live_mode', 'true');
-  }
-
-  // Sync with backend server
+  // Sync with backend server (scoped to active gym tenant)
   try {
     const res = await fetch('/api/members');
     if (res.ok) {
       const serverMembers = await res.json();
-      if (Array.isArray(serverMembers) && serverMembers.length > 0) {
-        localStorage.setItem(DB_KEYS.MEMBERS, JSON.stringify(serverMembers));
+      if (Array.isArray(serverMembers)) {
+        localStorage.setItem(tenantKey(DB_KEYS.MEMBERS), JSON.stringify(serverMembers));
       }
     }
   } catch (e) {}
@@ -80,8 +134,8 @@ async function initializeDatabase() {
     const resAtt = await fetch('/api/attendance');
     if (resAtt.ok) {
       const serverAtt = await resAtt.json();
-      if (Array.isArray(serverAtt) && serverAtt.length > 0) {
-        localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify(serverAtt));
+      if (Array.isArray(serverAtt)) {
+        localStorage.setItem(tenantKey(DB_KEYS.ATTENDANCE), JSON.stringify(serverAtt));
       }
     }
   } catch (e) {}
@@ -91,7 +145,7 @@ async function initializeDatabase() {
     if (resExp.ok) {
       const serverExp = await resExp.json();
       if (Array.isArray(serverExp)) {
-        localStorage.setItem(DB_KEYS.EXPENSES, JSON.stringify(serverExp));
+        localStorage.setItem(tenantKey(DB_KEYS.EXPENSES), JSON.stringify(serverExp));
       }
     }
   } catch (e) {}
@@ -101,9 +155,8 @@ async function initializeDatabase() {
 
 async function clearDemoData() {
   if (!confirm('Kya aap saare demo/sample members ko clear karke 100% Real Live data use karna chahte hain?')) return;
-  localStorage.setItem(DB_KEYS.MEMBERS, JSON.stringify([]));
-  localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify([]));
-  localStorage.setItem('og_live_mode', 'true');
+  localStorage.setItem(tenantKey(DB_KEYS.MEMBERS), JSON.stringify([]));
+  localStorage.setItem(tenantKey(DB_KEYS.ATTENDANCE), JSON.stringify([]));
   try {
     await fetch('/api/members/clear', { method: 'POST' });
   } catch (e) {}
@@ -206,11 +259,11 @@ const audioEngine = new GymAudioEngine();
 
 // 3. Helper Functions & Expiry Calculation
 function getMembers() {
-  return JSON.parse(localStorage.getItem(DB_KEYS.MEMBERS) || '[]');
+  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.MEMBERS)) || '[]');
 }
 
 function saveMembers(members) {
-  localStorage.setItem(DB_KEYS.MEMBERS, JSON.stringify(members));
+  localStorage.setItem(tenantKey(DB_KEYS.MEMBERS), JSON.stringify(members));
 }
 
 function parseTimeStrToMinutes(timeStr) {
@@ -266,23 +319,23 @@ function autoResolveFloorAttendanceClient(attendance) {
 
   if (updated) {
     try {
-      localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify(attendance));
+      localStorage.setItem(tenantKey(DB_KEYS.ATTENDANCE), JSON.stringify(attendance));
     } catch(e) {}
   }
   return attendance;
 }
 
 function getAttendance() {
-  const list = JSON.parse(localStorage.getItem(DB_KEYS.ATTENDANCE) || '[]');
+  const list = JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.ATTENDANCE)) || '[]');
   return autoResolveFloorAttendanceClient(list);
 }
 
 function saveAttendance(records) {
-  localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify(records));
+  localStorage.setItem(tenantKey(DB_KEYS.ATTENDANCE), JSON.stringify(records));
 }
 
 function getPlans() {
-  return JSON.parse(localStorage.getItem(DB_KEYS.PLANS) || '[]');
+  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.PLANS)) || '[]');
 }
 
 function getDaysRemaining(expiryDateStr) {
@@ -314,17 +367,20 @@ function getExpiredMembers() {
 }
 
 function buildWhatsAppExpiryMessage(member) {
+  const settings = getGymSettings();
+  const gymName = settings.gymName || 'Our Gym';
+  const phone = settings.phone || '9876543210';
   const days = getDaysRemaining(member.expiryDate);
   let urgency = days === 2 ? '2 din me' : days === 1 ? 'kal (1 din me)' : `${days} din me`;
   if (days <= 0) urgency = 'khatam ho chuki hai';
 
   const text = 
-    `💪 *OG FITNESS CLUB - MEMBERSHIP ALERT*\n\n` +
+    `💪 *${gymName.toUpperCase()} - MEMBERSHIP ALERT*\n\n` +
     `Namaste *${member.name}* Ji,\n` +
-    `Aapki OG Fitness membership (${member.planName}) *${urgency} (${member.expiryDate})* ko expire ho rahi hai.\n\n` +
+    `Aapki ${gymName} membership (${member.planName}) *${urgency} (${member.expiryDate})* ko expire ho rahi hai.\n\n` +
     `Apni consistency aur transformation progress continue rakhne ke liye kripya reception desk par jakar ya online apna plan renew karwayein.\n\n` +
-    `📍 OG Fitness Elite Hub\n` +
-    `📞 Reception Helpline: +91 98765 43210\n` +
+    `📍 ${gymName}\n` +
+    `📞 Reception Helpline: +91 ${phone}\n` +
     `Stay Hard & Keep Grinding! 🏋️‍♂️`;
 
   return encodeURIComponent(text);
@@ -403,8 +459,10 @@ function exportMembersToCSV() {
     ].join(',');
   });
 
+  const settings = getGymSettings();
+  const gymSlug = (settings.gymName || 'GymDesk').replace(/[^a-zA-Z0-9]+/g, '_');
   const csvContent = headers.join(',') + '\r\n' + rows.join('\r\n');
-  downloadCsvBlob(`OG_Fitness_Members_Master_${TODAY_STR}.csv`, csvContent);
+  downloadCsvBlob(`${gymSlug}_Members_Master_${TODAY_STR}.csv`, csvContent);
   showNotification('📊 Members master directory downloaded as Excel CSV!', 'success');
 }
 
@@ -450,8 +508,10 @@ function exportAttendanceToCSV() {
     ].join(',');
   });
 
+  const settings = getGymSettings();
+  const gymSlug = (settings.gymName || 'GymDesk').replace(/[^a-zA-Z0-9]+/g, '_');
   const csvContent = headers.join(',') + '\r\n' + rows.join('\r\n');
-  downloadCsvBlob(`OG_Fitness_Attendance_${TODAY_STR}.csv`, csvContent);
+  downloadCsvBlob(`${gymSlug}_Attendance_${TODAY_STR}.csv`, csvContent);
   showNotification('📊 Attendance punch sheet downloaded as Excel CSV!', 'success');
 }
 
@@ -578,15 +638,20 @@ function showMemberIdCard(memberId) {
   if (planEl) planEl.textContent = member.planName;
   if (expiryEl) expiryEl.textContent = member.expiryDate;
 
+  const cardGymEl = document.getElementById('card-gym-name');
+  const settings = getGymSettings();
+  const gymName = settings.gymName || 'Our Gym';
+  if (cardGymEl) cardGymEl.textContent = gymName;
+
   if (qrImg) {
     qrImg.src = generateQrSvg(member.id);
   }
 
   if (waWelcomeBtn) {
     const welcomeMsg = encodeURIComponent(
-      `👋 *WELCOME TO OG FITNESS FAMILY!*\n\n` +
+      `👋 *WELCOME TO ${gymName.toUpperCase()} FAMILY!*\n\n` +
       `Namaste *${member.name}* Ji,\n` +
-      `Aapka OG Fitness membership pass ready hai!\n\n` +
+      `Aapka ${gymName} membership pass ready hai!\n\n` +
       `🪪 *Member ID:* ${member.id}\n` +
       `🏋️ *Plan:* ${member.planName}\n` +
       `📅 *Valid Until:* ${member.expiryDate}\n\n` +
@@ -1187,7 +1252,7 @@ function renderDailyReportForDate(dateStr) {
   const weekdayDisplay = document.getElementById('rep-selected-weekday');
   const gymNameEl = document.getElementById('report-gym-name');
 
-  if (gymNameEl) gymNameEl.textContent = (settings.gymName || 'OG FITNESS').toUpperCase();
+  if (gymNameEl) gymNameEl.textContent = (settings.gymName || 'GYMDESK PARTNER').toUpperCase();
 
   const dObj = new Date(dateStr + 'T00:00:00');
   if (dateDisplay) dateDisplay.textContent = dateStr;
@@ -1454,8 +1519,10 @@ function exportDailyReportCSV() {
     ].join(','));
   }
 
+  const settings = getGymSettings();
+  const gymSlug = (settings.gymName || 'GymDesk').replace(/[^a-zA-Z0-9]+/g, '_');
   const csvContent = headers.join(',') + '\r\n' + rows.join('\r\n');
-  downloadCsvBlob(`OG_Fitness_Daily_Audit_${selectedReportDate}.csv`, csvContent);
+  downloadCsvBlob(`${gymSlug}_Daily_Audit_${selectedReportDate}.csv`, csvContent);
   showNotification(`📊 Daily audit report for ${selectedReportDate} downloaded as Excel CSV!`, 'success');
 }
 
@@ -1563,9 +1630,18 @@ function applyGymSettings(s) {
     if (setInitials) { setInitials.textContent = initials; setInitials.classList.remove('hidden'); }
   }
 
-  // Report Gym Name
+  // Report, Standee, Receipt & Card Gym Name
   const repGymName = document.getElementById('report-gym-name');
-  if (repGymName) repGymName.textContent = (s.gymName || 'OG FITNESS').toUpperCase();
+  if (repGymName) repGymName.textContent = (s.gymName || 'MY GYM REPORT').toUpperCase();
+
+  const standeeGymName = document.getElementById('standee-gym-name');
+  if (standeeGymName) standeeGymName.textContent = s.gymName || 'My Fitness Club';
+
+  const cardGymName = document.getElementById('card-gym-name');
+  if (cardGymName) cardGymName.textContent = s.gymName || 'My Fitness Club';
+
+  const recFooterGym = document.getElementById('receipt-footer-gym');
+  if (recFooterGym) recFooterGym.textContent = s.gymName || 'our Gym';
 }
 
 function handleProfilePhotoUpload(event) {
@@ -1616,7 +1692,7 @@ async function saveGymSettings() {
       if (!isNaN(newPrice)) p.price = newPrice;
     }
   });
-  localStorage.setItem(DB_KEYS.PLANS, JSON.stringify(plans));
+  localStorage.setItem(tenantKey(DB_KEYS.PLANS), JSON.stringify(plans));
 
   // WhatsApp Gateway Settings
   const waAuto = document.getElementById('settings-wa-auto')?.checked ?? true;
@@ -1781,13 +1857,9 @@ async function sendSingleWhatsAppAuto(memberId) {
   }
 }
 
-// 10. Initialization & Event Listeners
+  // Initialize Member Registration & Auth Bootstrap
 document.addEventListener('DOMContentLoaded', () => {
-  initializeDatabase();
-  loadGymSettings();
-  renderAllViews();
-  initRealtimeSync();
-  setupDeskStandeeQr();
+  bootstrapGymAuthAndPortal();
 
   // Periodic 60-second floor auto-resolve and countdown ticker
   setInterval(() => {
@@ -1834,8 +1906,12 @@ document.addEventListener('DOMContentLoaded', () => {
     newMemberForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const members = getMembers();
-
-      const newId = 'OG-' + (1000 + members.length + 1);
+      let maxNum = 1000;
+      members.forEach(m => {
+        const num = parseInt(String(m.id || '').replace(/\D/g, ''), 10);
+        if (!isNaN(num) && num > maxNum) maxNum = num;
+      });
+      const newId = 'GD-' + (maxNum + 1);
       const name = document.getElementById('form-name').value.trim();
       const phone = document.getElementById('form-phone').value.trim();
       const gender = document.getElementById('form-gender').value;
@@ -2022,11 +2098,15 @@ function stopQrScanner() {
 }
 
 // 12. Real-Time Sync & Desk Standee Generator
+let activeEventSource = null;
+
 function initRealtimeSync() {
+  const activeGym = getActiveGymId();
+
   // BroadcastChannel listener (instant local sync)
   if (window.BroadcastChannel) {
     try {
-      const channel = new BroadcastChannel('og_fitness_sync');
+      const channel = new BroadcastChannel(`gymdesk_sync_${activeGym}`);
       channel.onmessage = (event) => {
         if (event.data?.type === 'MEMBER_PUNCH') {
           handleIncomingRemotePunch(event.data.data);
@@ -2045,8 +2125,11 @@ function initRealtimeSync() {
   // Server-Sent Events (SSE) listener (live across Wi-Fi devices)
   if (window.EventSource) {
     try {
-      const es = new EventSource('/api/events');
-      es.onmessage = (event) => {
+      if (activeEventSource) {
+        activeEventSource.close();
+      }
+      activeEventSource = new EventSource(`/api/events?gym=${encodeURIComponent(activeGym)}`);
+      activeEventSource.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
           if (payload.type === 'MEMBER_PUNCH') {
@@ -2076,7 +2159,7 @@ async function syncAttendanceFromBackend() {
     if (res.ok) {
       const list = await res.json();
       if (Array.isArray(list)) {
-        localStorage.setItem(DB_KEYS.ATTENDANCE, JSON.stringify(list));
+        localStorage.setItem(tenantKey(DB_KEYS.ATTENDANCE), JSON.stringify(list));
         renderAllViews();
       }
     }
@@ -2111,7 +2194,8 @@ function handleIncomingRemotePunch(data) {
 }
 
 async function setupDeskStandeeQr() {
-  let punchUrl = `${window.location.origin}/punch.html`;
+  const activeGym = getActiveGymId();
+  let punchUrl = `${window.location.origin}/punch.html?gym=${encodeURIComponent(activeGym)}`;
   try {
     const res = await fetch('/api/info');
     if (res.ok) {
@@ -2185,7 +2269,7 @@ let currentActiveCardMemberId = null;
 
 function buildReceiptText(member, receiptNo) {
   const settings = getGymSettings();
-  const gymName = settings.gymName || 'OG Fitness';
+  const gymName = settings.gymName || 'Our Gym';
   const phone = settings.phone || '9876543210';
   const total = (member.feesTotal || 0).toLocaleString('en-IN');
   const paid = (member.feesPaid || 0).toLocaleString('en-IN');
@@ -2235,7 +2319,9 @@ function openReceiptModal(memberId) {
   const rowPaidEl = document.getElementById('receipt-row-paid');
   const rowDueEl = document.getElementById('receipt-row-due');
 
-  if (gymNameEl) gymNameEl.textContent = settings.gymName || 'OG FITNESS';
+  if (gymNameEl) gymNameEl.textContent = (settings.gymName || 'GYM RECEIPT').toUpperCase();
+  const footerGymEl = document.getElementById('receipt-footer-gym');
+  if (footerGymEl) footerGymEl.textContent = settings.gymName || 'our Gym';
   if (gymAddrEl) gymAddrEl.textContent = settings.address || 'City Center, Main Road';
   if (receiptNoEl) receiptNoEl.textContent = receiptNo;
   if (receiptDateEl) receiptDateEl.textContent = TODAY_STR;
@@ -2375,7 +2461,7 @@ async function sendAbsenteeNudge(memberId, daysAbsent) {
   if (!member) return;
 
   const settings = getGymSettings();
-  const gymName = settings.gymName || 'OG Fitness';
+  const gymName = settings.gymName || 'Our Gym';
 
   const message = `Namaste *${member.name}* Ji! 💪\n\n` +
     `${gymName} me aapko miss kiya ja raha hai! Pichle *${daysAbsent} dino* se aap gym nahi aaye.\n\n` +
@@ -2443,7 +2529,7 @@ async function sendBirthdayWish(memberId) {
   if (!member) return;
 
   const settings = getGymSettings();
-  const gymName = settings.gymName || 'OG Fitness';
+  const gymName = settings.gymName || 'Our Gym';
 
   const message = `🎂 *HAPPY BIRTHDAY ${member.name.toUpperCase()} JI!* 🎉🎈\n\n` +
     `${gymName} ki poori team aur sabhi trainers ki taraf se aapko Janamdin ki dheron shubh-kamnayein!\n\n` +
@@ -2640,12 +2726,12 @@ function renderDietPlanCanvas() {
   if (!plan) return;
 
   const settings = getGymSettings();
-  const gymName = settings.gymName || 'OG FITNESS';
+  const gymName = (settings.gymName || 'GYMDESK PARTNER').toUpperCase();
   const members = getMembers();
   const member = members.find(m => m.id === currentDietMemberId);
 
   const memberName = member ? member.name : 'Gym Member';
-  const memberId = member ? member.id : 'OG-XXXX';
+  const memberId = member ? member.id : 'GD-XXXX';
   const memberPlan = member ? member.planName : 'Fitness Member';
 
   let contentHtml = '';
@@ -2776,7 +2862,7 @@ async function sendSelectedDietWhatsApp() {
   }
 
   const settings = getGymSettings();
-  const gymName = settings.gymName || 'OG Fitness';
+  const gymName = settings.gymName || 'Our Gym';
 
   let msg = `📋 *${gymName.toUpperCase()} - CUSTOM FITNESS PROTOCOL* 📋\n` +
     `----------------------------------------\n` +
@@ -2820,11 +2906,11 @@ async function sendSelectedDietWhatsApp() {
 // FEATURE 5: Gym Expenses & Net Profit Tracker
 // --------------------------------------------------------
 function getExpenses() {
-  return JSON.parse(localStorage.getItem(DB_KEYS.EXPENSES) || '[]');
+  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.EXPENSES)) || '[]');
 }
 
 function saveExpenses(expenses) {
-  localStorage.setItem(DB_KEYS.EXPENSES, JSON.stringify(expenses));
+  localStorage.setItem(tenantKey(DB_KEYS.EXPENSES), JSON.stringify(expenses));
 }
 
 async function fetchExpensesFromBackend() {
@@ -3018,8 +3104,10 @@ function exportExpensesToCSV() {
     `"${(e.notes || '').replace(/"/g, '""')}"`
   ]);
 
+  const settings = getGymSettings();
+  const gymSlug = (settings.gymName || 'GymDesk').replace(/[^a-zA-Z0-9]+/g, '_');
   const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
-  downloadCsvBlob(`og_fitness_expenses_${TODAY_STR}.csv`, csvContent);
+  downloadCsvBlob(`${gymSlug}_Expenses_${TODAY_STR}.csv`, csvContent);
   showNotification('📊 Expenses CSV Downloaded!', 'success');
 }
 
@@ -3657,6 +3745,273 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }, false);
 });
+
+// ========================================================
+// SAAS MULTI-TENANT AUTH & YEARLY LICENSE ENFORCEMENT
+// ========================================================
+function showAuthOverlay() {
+  const el = document.getElementById('gym-auth-overlay');
+  if (el) {
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+  }
+}
+
+function hideAuthOverlay() {
+  const el = document.getElementById('gym-auth-overlay');
+  if (el) {
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+  }
+}
+
+function showSubscriptionLockOverlay(statusData) {
+  const el = document.getElementById('subscription-lock-overlay');
+  if (!el) return;
+
+  const tenant = statusData.tenant || {};
+  const seller = statusData.sellerInfo || {};
+  const pill = document.getElementById('lock-status-pill');
+  const titleEl = document.getElementById('lock-gym-name');
+  const reasonEl = document.getElementById('lock-reason-text');
+  const priceEl = document.getElementById('lock-yearly-price');
+  const expEl = document.getElementById('lock-expiry-date');
+  const upiEl = document.getElementById('lock-seller-upi');
+  const waBtn = document.getElementById('lock-wa-renew-btn');
+
+  const yearlyPrice = seller.yearlyPrice || 4000;
+  const sellerPhone = String(seller.sellerPhone || '7440858141').replace(/\D/g, '');
+  const formattedSellerPhone = sellerPhone.length === 10 ? '91' + sellerPhone : sellerPhone;
+
+  if (statusData.isSuspended) {
+    if (pill) pill.textContent = 'Account Suspended';
+    if (titleEl) titleEl.textContent = `${tenant.gymName || 'Gym'} Access Suspended`;
+    if (reasonEl) reasonEl.textContent = 'Aapke account ka access temporarily hold par hai. Kripya GymDesk support se contact karein.';
+  } else {
+    if (pill) pill.textContent = 'Yearly License Expired';
+    if (titleEl) titleEl.textContent = `${tenant.gymName || 'Gym'} Ka Yearly Plan Expire Ho Gaya Hai`;
+    if (reasonEl) reasonEl.textContent = `Aapka ₹${yearlyPrice.toLocaleString('en-IN')}/year subscription khatam ho chuka hai. Saara members data safe hai — turant renew karke wapas shuru karein!`;
+  }
+
+  if (priceEl) priceEl.textContent = `₹${yearlyPrice.toLocaleString('en-IN')} / Year`;
+  if (expEl) expEl.textContent = tenant.expiryDate || '-';
+  if (upiEl) upiEl.textContent = seller.sellerUpi || 'gymdesk@upi';
+
+  if (waBtn) {
+    const renewText = encodeURIComponent(
+      `🙏 *Namaste GymDesk Team!*\n\n` +
+      `Mujhe apna Yearly CRM License renew karwana hai:\n` +
+      `🏋️ *Gym Name:* ${tenant.gymName || '-'}\n` +
+      `🆔 *Gym ID:* ${tenant.gymId || '-'}\n` +
+      `🔑 *License Key:* ${tenant.licenseKey || '-'}\n` +
+      `💰 *Plan:* ₹${yearlyPrice.toLocaleString('en-IN')} / Year\n\n` +
+      `Kripya renewal link/status confirm karein.`
+    );
+    waBtn.href = `https://wa.me/${formattedSellerPhone}?text=${renewText}`;
+  }
+
+  el.classList.remove('hidden');
+  el.classList.add('flex');
+}
+
+function hideSubscriptionLockOverlay() {
+  const el = document.getElementById('subscription-lock-overlay');
+  if (el) {
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+  }
+}
+
+function updateSubscriptionBadge(statusData) {
+  const badge = document.getElementById('sidebar-sub-badge');
+  if (!badge || !statusData) return;
+
+  const tenant = statusData.tenant || {};
+  const days = typeof statusData.daysRemaining === 'number' ? statusData.daysRemaining : 0;
+
+  if (tenant.isDemo) {
+    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-500 animate-pulse"></span><span>Live Demo Mode</span>`;
+    return;
+  }
+
+  if (statusData.isSuspended || statusData.isExpired) {
+    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span><span>Plan Expired</span>`;
+    return;
+  }
+
+  if (days <= 15) {
+    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span><span>${tenant.planType || 'Plan'} • ${days}d Left</span>`;
+  } else {
+    badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${tenant.planType || 'Yearly'} • ${days}d Left</span>`;
+  }
+}
+
+async function checkTenantSubscriptionStatus() {
+  try {
+    const res = await fetch('/api/tenant/status');
+    if (!res.ok) return true;
+    const statusData = await res.json();
+    updateSubscriptionBadge(statusData);
+    if (!statusData.allowed && (statusData.isExpired || statusData.isSuspended)) {
+      showSubscriptionLockOverlay(statusData);
+      return false;
+    }
+    hideSubscriptionLockOverlay();
+    return true;
+  } catch (e) {
+    return true;
+  }
+}
+
+async function recheckSubscriptionStatus() {
+  showNotification('License status verify ho raha hai...', 'info');
+  const ok = await checkTenantSubscriptionStatus();
+  if (ok) {
+    showNotification('🎉 License Active! Welcome back to GymDesk.', 'success');
+    await startWorkspaceRuntime();
+  } else {
+    showNotification('Abhi bhi expired/suspended dikha raha hai. Renewal ke baad dobara check karein.', 'warning');
+  }
+}
+
+async function startWorkspaceRuntime() {
+  await initializeDatabase();
+  await loadGymSettings();
+  renderAllViews();
+  initRealtimeSync();
+  setupDeskStandeeQr();
+}
+
+async function bootstrapGymAuthAndPortal() {
+  const params = new URLSearchParams(window.location.search);
+  const demoParam = params.get('demo');
+  const keyParam = params.get('key');
+  const gymParam = params.get('gym');
+
+  // 1. Direct License Key in URL (?key=GD-XXXX-YYYY)
+  if (keyParam) {
+    try {
+      const res = await fetch('/api/auth/gym-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseKey: keyParam })
+      });
+      const data = await res.json();
+      if (data.success && data.tenant) {
+        setGymSession({ gymId: data.tenant.gymId, gymName: data.tenant.gymName, licenseKey: data.tenant.licenseKey, isDemo: !!data.tenant.isDemo });
+        hideAuthOverlay();
+        await checkTenantSubscriptionStatus();
+        await startWorkspaceRuntime();
+        return;
+      }
+    } catch (e) {}
+  }
+
+  // 2. Direct Demo Launch (?demo=true or ?demo=1)
+  if (demoParam === 'true' || demoParam === '1') {
+    setGymSession({ gymId: 'demo', gymName: 'Demo Fitness Club', licenseKey: 'GD-DEMO-2027', isDemo: true });
+    hideAuthOverlay();
+    await checkTenantSubscriptionStatus();
+    await startWorkspaceRuntime();
+    return;
+  }
+
+  // 3. Direct Gym ID query param if already matching or switch requested
+  let sess = getGymSession();
+  if (gymParam && (!sess || sess.gymId !== gymParam)) {
+    // Pre-fill identifier box if they opened a specific ?gym= link without logging in
+    const idInput = document.getElementById('auth-gym-identifier');
+    if (idInput) idInput.value = gymParam;
+    showAuthOverlay();
+    return;
+  }
+
+  if (!sess || !sess.gymId) {
+    showAuthOverlay();
+    return;
+  }
+
+  hideAuthOverlay();
+  await checkTenantSubscriptionStatus();
+  await startWorkspaceRuntime();
+}
+
+async function handleGymLoginSubmit(e) {
+  e.preventDefault();
+  const identifier = document.getElementById('auth-gym-identifier')?.value.trim();
+  const pin = document.getElementById('auth-gym-pin')?.value.trim();
+  const errBox = document.getElementById('gym-auth-error');
+  const btn = document.getElementById('btn-gym-login');
+
+  if (errBox) errBox.classList.add('hidden');
+  if (!identifier) return;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Verifying...</span>';
+  }
+
+  try {
+    const isLicenseKey = /^GD-[A-Z0-9-]+$/i.test(identifier) && !pin;
+    const payload = isLicenseKey ? { licenseKey: identifier } : { identifier, pin };
+    const res = await fetch('/api/auth/gym-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.success) {
+      throw new Error(data.error || 'Login failed');
+    }
+
+    setGymSession({
+      gymId: data.tenant.gymId,
+      gymName: data.tenant.gymName,
+      licenseKey: data.tenant.licenseKey,
+      isDemo: !!data.tenant.isDemo
+    });
+
+    hideAuthOverlay();
+    showNotification(`✅ Welcome to ${data.tenant.gymName}!`, 'success');
+    await checkTenantSubscriptionStatus();
+    await startWorkspaceRuntime();
+  } catch (err) {
+    if (errBox) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Login to GymDesk CRM</span>';
+    }
+  }
+}
+
+async function launchDemoGymSession() {
+  setGymSession({ gymId: 'demo', gymName: 'Demo Fitness Club', licenseKey: 'GD-DEMO-2027', isDemo: true });
+  hideAuthOverlay();
+  hideSubscriptionLockOverlay();
+  showNotification('⚡ Live Demo Gym CRM Loaded!', 'success');
+  await checkTenantSubscriptionStatus();
+  await startWorkspaceRuntime();
+}
+
+function logoutGymSession() {
+  localStorage.removeItem(SESSION_STORAGE_KEY);
+  hideSubscriptionLockOverlay();
+  const idInput = document.getElementById('auth-gym-identifier');
+  const pinInput = document.getElementById('auth-gym-pin');
+  if (idInput) idInput.value = '';
+  if (pinInput) pinInput.value = '';
+  showAuthOverlay();
+}
+
 
 
 

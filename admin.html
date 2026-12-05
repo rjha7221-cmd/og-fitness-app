@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GymDesk SuperAdmin | Yearly Licenses &amp; SaaS Revenue Control Room</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <meta name="theme-color" content="#FD630A">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .btn-solar {
+      background: linear-gradient(115deg, #FF8C42 0%, #FD630A 55%, #D44F02 100%);
+      color: #fff;
+    }
+    .btn-solar:hover { opacity: 0.95; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- SuperAdmin Login Gate -->
+  <div id="admin-login-gate" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/90 backdrop-blur-md">
+    <div class="bg-white rounded-3xl w-full max-w-sm p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <img src="icon.svg" alt="GymDesk" class="w-9 h-9 rounded-xl shadow-sm">
+          <div>
+            <div class="text-lg font-extrabold leading-none">Gym<span class="text-orange-600">Desk</span></div>
+            <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">SuperAdmin Panel</div>
+          </div>
+        </div>
+        <a href="/" class="text-xs font-semibold text-slate-500 hover:text-orange-600">Website</a>
+      </div>
+
+      <div>
+        <h2 class="text-xl font-extrabold text-slate-900">Seller Master Access</h2>
+        <p class="text-xs text-slate-500 mt-1">Gyms create karne, ₹4,000 yearly plans manage aur renew karne ke liye Master PIN daalein.</p>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Master Admin PIN *</label>
+          <input type="password" id="admin-pin-input" required placeholder="Enter Master PIN" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-3 text-sm font-mono text-slate-900 focus:outline-none">
+        </div>
+        <div id="admin-login-error" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
+        <button type="submit" class="w-full btn-solar py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm">
+          Unlock SuperAdmin Control Room
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-8 py-3.5">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <img src="icon.svg" alt="GymDesk" class="w-9 h-9 rounded-xl shadow-sm">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-extrabold text-slate-900 leading-none">Gym<span class="text-orange-600">Desk</span> Control Room</h1>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-900 text-white uppercase">SuperAdmin</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Manage Yearly Subscriptions (₹4,000/yr), Trials &amp; Sales Leads</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <a href="/" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <i class="fa-solid fa-globe mr-1"></i> Landing Page
+        </a>
+        <button onclick="openCreateTenantModal()" class="btn-solar px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-plus"></i>
+          <span>Sell New Gym License</span>
+        </button>
+        <button onclick="logoutAdmin()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition" title="Lock SuperAdmin">
+          <i class="fa-solid fa-lock"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto p-4 sm:p-8 space-y-6">
+
+    <!-- 5 SaaS Business KPI Cards -->
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-xs text-slate-500 font-semibold">Total SaaS Revenue</div>
+        <div id="kpi-revenue" class="text-2xl font-black text-emerald-700 font-mono mt-1">₹0</div>
+        <div class="text-[10px] text-emerald-600 font-semibold mt-0.5">Collected Yearly Fees</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-xs text-slate-500 font-semibold">Total Sold Gyms</div>
+        <div id="kpi-total-gyms" class="text-2xl font-black text-slate-900 font-mono mt-1">0</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">Paid + Trial Tenants</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-xs text-slate-500 font-semibold">Active Yearly Plans</div>
+        <div id="kpi-active-yearly" class="text-2xl font-black text-orange-600 font-mono mt-1">0</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">₹4,000/yr Paid Gyms</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-xs text-slate-500 font-semibold">Active Trials</div>
+        <div id="kpi-trials" class="text-2xl font-black text-sky-600 font-mono mt-1">0</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">14-Day Trial Gyms</div>
+      </div>
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div class="text-xs text-slate-500 font-semibold">New Website Leads</div>
+        <div id="kpi-leads" class="text-2xl font-black text-amber-600 font-mono mt-1">0</div>
+        <div class="text-[10px] text-slate-400 mt-0.5">Pending Onboarding</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="flex items-center gap-2 border-b border-slate-200">
+      <button onclick="switchAdminTab('gyms')" id="tab-btn-gyms" class="px-4 py-2.5 text-xs font-bold border-b-2 border-orange-500 text-orange-600">
+        🏢 Sold Gyms &amp; Licenses
+      </button>
+      <button onclick="switchAdminTab('leads')" id="tab-btn-leads" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+        📩 Website Trial &amp; Buy Leads
+      </button>
+      <button onclick="switchAdminTab('settings')" id="tab-btn-settings" class="px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800">
+        ⚙️ Seller &amp; Pricing Settings
+      </button>
+    </div>
+
+    <!-- Panel 1: Gyms Table -->
+    <div id="panel-gyms" class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h3 class="text-sm font-bold text-slate-900">All Gym Tenants &amp; Yearly Subscriptions</h3>
+        <input type="text" id="admin-gym-search" oninput="renderGymsTable()" placeholder="Search gym name, phone or license key..." class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs w-full sm:w-72 focus:outline-none focus:border-orange-500">
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+              <th class="py-3 px-4">Gym &amp; Owner</th>
+              <th class="py-3 px-4">License Key &amp; PIN</th>
+              <th class="py-3 px-4">Plan &amp; Expiry</th>
+              <th class="py-3 px-4">Members</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="admin-gyms-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 2: Leads Table -->
+    <div id="panel-leads" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div class="p-4 border-b border-slate-100">
+        <h3 class="text-sm font-bold text-slate-900">Incoming Leads from Landing Page</h3>
+        <p class="text-xs text-slate-500">1 click me kisi bhi lead ko Trial ya Paid Yearly Gym account me convert karein.</p>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase text-[10px] tracking-wider">
+              <th class="py-3 px-4">Date</th>
+              <th class="py-3 px-4">Gym &amp; Owner</th>
+              <th class="py-3 px-4">Phone &amp; City</th>
+              <th class="py-3 px-4">Plan Interest</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4 text-right">1-Click Convert</th>
+            </tr>
+          </thead>
+          <tbody id="admin-leads-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 3: Seller Settings -->
+    <div id="panel-settings" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 max-w-2xl space-y-5">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">SaaS Seller &amp; Payment Configuration</h3>
+        <p class="text-xs text-slate-500">Ye details GymDesk Landing Page aur Expired Lock Screen par dikhti hain.</p>
+      </div>
+
+      <form onsubmit="saveSellerConfig(event)" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Seller Name</label>
+            <input type="text" id="cfg-seller-name" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Seller WhatsApp Phone</label>
+            <input type="tel" id="cfg-seller-phone" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Seller UPI ID (For Renewals)</label>
+            <input type="text" id="cfg-seller-upi" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Default Yearly Price (₹)</label>
+            <input type="number" id="cfg-yearly-price" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">New SuperAdmin Master PIN (Khali chhodein agar change nahi karna)</label>
+          <input type="password" id="cfg-new-pin" placeholder="Leave blank to keep current PIN" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+        </div>
+        <button type="submit" class="btn-solar px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm">
+          Save SaaS Settings
+        </button>
+      </form>
+    </div>
+
+  </main>
+
+  <!-- Create New Gym License Modal -->
+  <div id="create-tenant-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 shadow-2xl border border-slate-200 relative">
+      <button onclick="closeCreateTenantModal()" class="absolute top-5 right-5 w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-orange-600">New Customer Onboarding</span>
+        <h3 class="text-lg font-extrabold text-slate-900">Create New Gym License</h3>
+      </div>
+
+      <form onsubmit="handleCreateTenant(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Gym Name *</label>
+          <input type="text" id="new-gym-name" required placeholder="e.g. Titan Fitness Studio" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Name *</label>
+            <input type="text" id="new-owner-name" required placeholder="e.g. Suresh" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Phone *</label>
+            <input type="tel" id="new-gym-phone" required placeholder="9876543210" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">City</label>
+            <input type="text" id="new-gym-city" placeholder="e.g. Bhopal" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Login PIN *</label>
+            <input type="text" id="new-gym-pin" value="1234" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Plan Type</label>
+            <select id="new-gym-plan" onchange="onNewPlanTypeChange()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-bold">
+              <option value="Yearly">Yearly Plan (365 Days)</option>
+              <option value="Trial">Free Trial (14 Days)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Collected Fee (₹)</label>
+            <input type="number" id="new-gym-fee" value="4000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+          </div>
+        </div>
+        <button type="submit" class="w-full btn-solar py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm">
+          Generate License &amp; Activate Gym
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const ADMIN_PIN_KEY = 'gymdesk_admin_pin';
+    let adminData = { tenants: [], leads: [], config: {}, stats: {} };
+
+    function getAdminPin() {
+      return sessionStorage.getItem(ADMIN_PIN_KEY) || '';
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const pin = document.getElementById('admin-pin-input').value.trim();
+      const errEl = document.getElementById('admin-login-error');
+      errEl.classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/admin/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Invalid PIN');
+
+        sessionStorage.setItem(ADMIN_PIN_KEY, pin);
+        document.getElementById('admin-login-gate').classList.add('hidden');
+        await loadAdminDashboard();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(ADMIN_PIN_KEY);
+      document.getElementById('admin-pin-input').value = '';
+      document.getElementById('admin-login-gate').classList.remove('hidden');
+    }
+
+    async function adminFetch(url, options = {}) {
+      const headers = { 'Content-Type': 'application/json', 'X-Admin-Pin': getAdminPin(), ...(options.headers || {}) };
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401) {
+        logoutAdmin();
+        throw new Error('Session expired');
+      }
+      return res.json();
+    }
+
+    async function loadAdminDashboard() {
+      if (!getAdminPin()) return;
+      try {
+        const data = await adminFetch('/api/admin/dashboard');
+        if (!data.success) return;
+        adminData = data;
+
+        const s = data.stats || {};
+        document.getElementById('kpi-revenue').textContent = `₹${(s.totalRevenue || 0).toLocaleString('en-IN')}`;
+        document.getElementById('kpi-total-gyms').textContent = s.totalGyms || 0;
+        document.getElementById('kpi-active-yearly').textContent = s.activeYearlyGyms || 0;
+        document.getElementById('kpi-trials').textContent = s.activeTrials || 0;
+        document.getElementById('kpi-leads').textContent = s.newLeadsCount || 0;
+
+        const c = data.config || {};
+        document.getElementById('cfg-seller-name').value = c.sellerName || '';
+        document.getElementById('cfg-seller-phone').value = c.sellerPhone || '';
+        document.getElementById('cfg-seller-upi').value = c.sellerUpi || '';
+        document.getElementById('cfg-yearly-price').value = c.yearlyPrice || 4000;
+
+        renderGymsTable();
+        renderLeadsTable();
+      } catch (e) {}
+    }
+
+    function renderGymsTable() {
+      const tbody = document.getElementById('admin-gyms-tbody');
+      const query = (document.getElementById('admin-gym-search')?.value || '').toLowerCase();
+      let list = adminData.tenants || [];
+
+      if (query) {
+        list = list.filter(t =>
+          (t.gymName || '').toLowerCase().includes(query) ||
+          (t.ownerName || '').toLowerCase().includes(query) ||
+          (t.phone || '').includes(query) ||
+          (t.licenseKey || '').toLowerCase().includes(query)
+        );
+      }
+
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Koi gym license nahi mila.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(t => {
+        let statusBadge = '';
+        if (t.isDemo) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Demo Workspace</span>';
+        } else if (t.status === 'Suspended') {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Suspended</span>';
+        } else if (t.isExpired) {
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300">Expired</span>';
+        } else {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Active (${t.daysRemaining}d)</span>`;
+        }
+
+        const loginLink = `${window.location.origin}/crm.html?key=${encodeURIComponent(t.licenseKey)}`;
+        const waMsg = encodeURIComponent(
+          `🎉 *WELCOME TO GYMDESK CRM!*\n\n` +
+          `Namaste *${t.ownerName}* Ji,\n` +
+          `Aapka *${t.gymName}* ka GymDesk CRM account activate ho gaya hai!\n\n` +
+          `🔗 *Direct Login Link:* ${loginLink}\n` +
+          `🔑 *License Key:* ${t.licenseKey}\n` +
+          `📱 *Phone / ID:* ${t.phone} (PIN: ${t.pin})\n` +
+          `📅 *Plan:* ${t.planType} (Valid till ${t.expiryDate})\n\n` +
+          `Link par click karke turant shuru karein! 💪`
+        );
+        const cleanPhone = String(t.phone || '').replace(/\D/g, '');
+        const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4">
+              <div class="font-bold text-slate-900">${t.gymName}</div>
+              <div class="text-[11px] text-slate-500">${t.ownerName} &bull; ${t.phone} ${t.city ? '• ' + t.city : ''}</div>
+            </td>
+            <td class="py-3 px-4 font-mono">
+              <div class="font-bold text-orange-600">${t.licenseKey}</div>
+              <div class="text-[10px] text-slate-500">ID: ${t.gymId} &bull; PIN: ${t.pin}</div>
+            </td>
+            <td class="py-3 px-4">
+              <div class="font-semibold text-slate-800">${t.planType} (₹${(t.yearlyFee || 0).toLocaleString('en-IN')})</div>
+              <div class="text-[11px] font-mono text-slate-500">Exp: ${t.expiryDate}</div>
+            </td>
+            <td class="py-3 px-4 font-mono font-bold text-slate-700">${t.memberCount || 0}</td>
+            <td class="py-3 px-4">${statusBadge}</td>
+            <td class="py-3 px-4 text-right">
+              <div class="flex items-center justify-end gap-1.5">
+                <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" title="Send Login Details on WhatsApp" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]">
+                  <i class="fa-brands fa-whatsapp"></i>
+                </a>
+                ${!t.isDemo ? `
+                  <button onclick="renewTenant('${t.gymId}')" title="Renew +1 Year (₹4,000)" class="px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 font-bold text-[11px]">
+                    +1 Yr
+                  </button>
+                  <button onclick="toggleTenantStatus('${t.gymId}')" title="${t.status === 'Suspended' ? 'Unlock' : 'Suspend'}" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">
+                    <i class="fa-solid ${t.status === 'Suspended' ? 'fa-unlock text-emerald-600' : 'fa-ban text-amber-600'}"></i>
+                  </button>
+                  <button onclick="deleteTenant('${t.gymId}', '${t.gymName.replace(/'/g, '')}')" title="Delete Gym" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px]">
+                    <i class="fa-solid fa-trash-can"></i>
+                  </button>
+                ` : `
+                  <a href="/crm.html?demo=true" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold">Open</a>
+                `}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderLeadsTable() {
+      const tbody = document.getElementById('admin-leads-tbody');
+      const leads = adminData.leads || [];
+      if (leads.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Abhi website se koi lead nahi aayi hai.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = leads.map(l => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="py-3 px-4 font-mono text-[11px] text-slate-500">${(l.createdAt || '').slice(0, 10)}</td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${l.gymName}</div>
+            <div class="text-[11px] text-slate-500">${l.ownerName}</div>
+          </td>
+          <td class="py-3 px-4 font-mono text-xs text-slate-700">${l.phone} ${l.city ? '• ' + l.city : ''}</td>
+          <td class="py-3 px-4 font-semibold text-orange-700">${l.planInterest}</td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.status === 'Converted' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${l.status}</span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <div class="flex items-center justify-end gap-1.5">
+              ${l.status !== 'Converted' ? `
+                <button onclick="convertLead('${l.id}', 'Trial')" class="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-[11px]">Give 14d Trial</button>
+                <button onclick="convertLead('${l.id}', 'Yearly')" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">Sell ₹4,000/yr</button>
+              ` : '<span class="text-[11px] text-emerald-600 font-bold">Converted ✅</span>'}
+              <button onclick="deleteLead('${l.id}')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px]"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function switchAdminTab(tab) {
+      ['gyms', 'leads', 'settings'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        btn.className = t === tab
+          ? 'px-4 py-2.5 text-xs font-bold border-b-2 border-orange-500 text-orange-600'
+          : 'px-4 py-2.5 text-xs font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+      });
+    }
+
+    function openCreateTenantModal() {
+      const m = document.getElementById('create-tenant-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeCreateTenantModal() {
+      const m = document.getElementById('create-tenant-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+    function onNewPlanTypeChange() {
+      const p = document.getElementById('new-gym-plan').value;
+      const feeEl = document.getElementById('new-gym-fee');
+      feeEl.value = p === 'Trial' ? 0 : (adminData.config?.yearlyPrice || 4000);
+    }
+
+    async function handleCreateTenant(e) {
+      e.preventDefault();
+      const planType = document.getElementById('new-gym-plan').value;
+      const payload = {
+        gymName: document.getElementById('new-gym-name').value.trim(),
+        ownerName: document.getElementById('new-owner-name').value.trim(),
+        phone: document.getElementById('new-gym-phone').value.trim(),
+        city: document.getElementById('new-gym-city').value.trim(),
+        pin: document.getElementById('new-gym-pin').value.trim() || '1234',
+        planType,
+        yearlyFee: parseFloat(document.getElementById('new-gym-fee').value) || 0
+      };
+      const res = await adminFetch('/api/admin/tenants', { method: 'POST', body: JSON.stringify(payload) });
+      if (res.success) {
+        alert(`✅ License Created!\nGym: ${res.tenant.gymName}\nLicense Key: ${res.tenant.licenseKey}\nPIN: ${res.tenant.pin}`);
+        closeCreateTenantModal();
+        e.target.reset();
+        await loadAdminDashboard();
+      } else {
+        alert('Error: ' + res.error);
+      }
+    }
+
+    async function convertLead(leadId, planType) {
+      const lead = (adminData.leads || []).find(l => l.id === leadId);
+      if (!lead) return;
+      const yearlyPrice = adminData.config?.yearlyPrice || 4000;
+      const msg = planType === 'Yearly'
+        ? `Confirm ₹${yearlyPrice} Yearly License activate karein for "${lead.gymName}"?`
+        : `14-Day Free Trial activate karein for "${lead.gymName}"?`;
+      if (!confirm(msg)) return;
+
+      const res = await adminFetch('/api/admin/tenants', {
+        method: 'POST',
+        body: JSON.stringify({
+          leadId: lead.id,
+          gymName: lead.gymName,
+          ownerName: lead.ownerName,
+          phone: lead.phone,
+          city: lead.city,
+          planType,
+          yearlyFee: planType === 'Yearly' ? yearlyPrice : 0,
+          pin: '1234'
+        })
+      });
+      if (res.success) {
+        alert(`🎉 Activated! License Key: ${res.tenant.licenseKey} (PIN: 1234)`);
+        await loadAdminDashboard();
+        switchAdminTab('gyms');
+      }
+    }
+
+    async function renewTenant(gymId) {
+      const fee = adminData.config?.yearlyPrice || 4000;
+      if (!confirm(`Is gym ka plan +365 days (₹${fee}) ke liye renew karein?`)) return;
+      await adminFetch('/api/admin/tenants/renew', {
+        method: 'POST',
+        body: JSON.stringify({ gymId, days: 365, amount: fee })
+      });
+      await loadAdminDashboard();
+    }
+
+    async function toggleTenantStatus(gymId) {
+      await adminFetch('/api/admin/tenants/toggle-status', {
+        method: 'POST',
+        body: JSON.stringify({ gymId })
+      });
+      await loadAdminDashboard();
+    }
+
+    async function deleteTenant(gymId, name) {
+      if (!confirm(`Kya aap "${name}" ka poora data aur license permanently delete karna chahte hain?`)) return;
+      await adminFetch('/api/admin/tenants/delete', {
+        method: 'POST',
+        body: JSON.stringify({ gymId })
+      });
+      await loadAdminDashboard();
+    }
+
+    async function deleteLead(leadId) {
+      await adminFetch('/api/admin/leads/delete', { method: 'POST', body: JSON.stringify({ leadId }) });
+      await loadAdminDashboard();
+    }
+
+    async function saveSellerConfig(e) {
+      e.preventDefault();
+      const payload = {
+        sellerName: document.getElementById('cfg-seller-name').value.trim(),
+        sellerPhone: document.getElementById('cfg-seller-phone').value.trim(),
+        sellerUpi: document.getElementById('cfg-seller-upi').value.trim(),
+        yearlyPrice: parseFloat(document.getElementById('cfg-yearly-price').value) || 4000
+      };
+      const newPin = document.getElementById('cfg-new-pin').value.trim();
+      if (newPin) payload.superAdminPin = newPin;
+
+      const res = await adminFetch('/api/admin/config', { method: 'POST', body: JSON.stringify(payload) });
+      if (res.success) {
+        if (newPin) sessionStorage.setItem(ADMIN_PIN_KEY, newPin);
+        alert('✅ SaaS Seller Settings saved!');
+        await loadAdminDashboard();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (getAdminPin()) {
+        document.getElementById('admin-login-gate').classList.add('hidden');
+        loadAdminDashboard();
+      }
+    });
+  </script>
+</body>
+</html>

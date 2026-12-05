@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>OG FITNESS | Member Self-Check In Desk</title>
-  <meta name="description" content="Member self-check in page for OG Fitness reception table QR standee.">
+  <title>GymDesk | Member Self-Check In Desk</title>
+  <meta name="description" content="Member self-check in desk powered by GymDesk CRM.">
 
   <!-- PWA Manifest & App Config -->
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="apple-touch-icon" href="icon.svg">
-  <meta name="theme-color" content="#ea580c">
+  <meta name="theme-color" content="#FD630A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="OG Fitness">
+  <meta name="apple-mobile-web-app-title" content="GymDesk">
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -79,21 +79,19 @@
 
   <!-- Top Navigation to Owner Portal -->
   <div class="max-w-md w-full mx-auto flex items-center justify-between pt-1 pb-2 px-1">
-    <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition">
+    <a href="/crm.html" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 shadow-sm transition">
       <i class="fa-solid fa-table-cells-large text-orange-600"></i>
       <span>Owner Dashboard</span>
     </a>
-    <span class="text-[10px] text-slate-400 font-mono uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Member Punch Desk</span>
+    <span class="text-[10px] text-slate-400 font-mono uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md">Powered by GymDesk</span>
   </div>
 
   <!-- Header -->
   <header class="text-center pt-2 pb-2">
     <div class="inline-flex items-center justify-center space-x-2.5 mb-2">
-      <div class="w-10 h-10 rounded-xl bg-solar-gradient flex items-center justify-center text-white font-black text-xl shadow-md shadow-orange-500/30">
-        <i class="fa-solid fa-dumbbell"></i>
-      </div>
-      <span class="text-3xl font-extrabold tracking-tight text-slate-900">
-        OG <span class="text-solar-gradient">FITNESS</span>
+      <img src="icon.svg" alt="GymDesk Logo" class="w-10 h-10 rounded-xl shadow-md shadow-orange-500/30">
+      <span id="punch-gym-name" class="text-3xl font-extrabold tracking-tight text-slate-900">
+        Gym<span class="text-solar-gradient">Desk</span>
       </span>
     </div>
     <div class="inline-flex items-center gap-2 bg-white border border-slate-200 px-3.5 py-1.5 rounded-full text-xs font-mono text-slate-700 shadow-sm">
@@ -121,7 +119,7 @@
             <i class="fa-solid fa-mobile-screen"></i>
           </div>
           <div class="text-left leading-tight">
-            <div class="text-xs font-bold">Install OG Fitness App</div>
+            <div class="text-xs font-bold">Install GymDesk App</div>
             <div class="text-[10px] text-white/80">Add to Phone Home Screen</div>
           </div>
         </div>
@@ -229,7 +227,7 @@
 
   <!-- Footer -->
   <footer class="text-center py-4 text-slate-500 text-xs">
-    <p>OG FITNESS DESK ATTENDANCE &bull; Have a great workout! 💪🔥</p>
+    <p><span id="punch-footer-gym">GYMDESK</span> ATTENDANCE &bull; Have a great workout! 💪🔥</p>
   </footer>
 
   <!-- Web Audio Synthesizer for Phone Chime -->
@@ -271,18 +269,39 @@
     setInterval(updateClock, 1000);
     updateClock();
 
+    const activeGymId = (new URLSearchParams(window.location.search).get('gym') || 'demo').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'demo';
     let registeredMembers = [];
     let selectedMember = null;
 
-    async function loadMembersList() {
-      // Load from local storage or server API
-      let local = JSON.parse(localStorage.getItem('og_members') || '[]');
+    async function loadGymBranding() {
       try {
-        const res = await fetch('/api/members');
+        const res = await fetch(`/api/settings?gym=${encodeURIComponent(activeGymId)}`);
+        if (res.ok) {
+          const s = await res.json();
+          if (s && s.gymName) {
+            const headerName = document.getElementById('punch-gym-name');
+            const footerName = document.getElementById('punch-footer-gym');
+            if (headerName) headerName.textContent = s.gymName;
+            if (footerName) footerName.textContent = s.gymName.toUpperCase();
+            document.title = `${s.gymName} | Self-Check In Desk`;
+          }
+        }
+      } catch (e) {}
+    }
+
+    async function loadMembersList() {
+      loadGymBranding();
+      const cacheKey = `gd_${activeGymId}_members`;
+      const savedKey = `gd_${activeGymId}_saved_member_id`;
+      // Load from local storage or server API
+      let local = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+      try {
+        const res = await fetch(`/api/members?gym=${encodeURIComponent(activeGymId)}`);
         if (res.ok) {
           const apiMembers = await res.json();
-          if (Array.isArray(apiMembers) && apiMembers.length > 0) {
+          if (Array.isArray(apiMembers)) {
             registeredMembers = apiMembers;
+            localStorage.setItem(cacheKey, JSON.stringify(apiMembers));
           } else {
             registeredMembers = local;
           }
@@ -294,7 +313,7 @@
       }
 
       // Check for remembered member
-      const savedMemberId = localStorage.getItem('og_saved_member_id');
+      const savedMemberId = localStorage.getItem(savedKey);
       if (savedMemberId && registeredMembers.length > 0) {
         const found = registeredMembers.find(m => m.id === savedMemberId);
         if (found) {
@@ -387,7 +406,7 @@
         nameInput.value = '';
         nameInput.focus();
       }
-      localStorage.removeItem('og_saved_member_id');
+      localStorage.removeItem(`gd_${activeGymId}_saved_member_id`);
     }
 
     function resetPunchView() {
@@ -421,18 +440,20 @@
         return;
       }
 
+      const savedKey = `gd_${activeGymId}_saved_member_id`;
+      const attKey = `gd_${activeGymId}_attendance`;
       const rememberMe = document.getElementById('remember-me').checked;
       if (rememberMe) {
-        localStorage.setItem('og_saved_member_id', member.id);
+        localStorage.setItem(savedKey, member.id);
       } else {
-        localStorage.removeItem('og_saved_member_id');
+        localStorage.removeItem(savedKey);
       }
 
       const punchTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-      const todayDateStr = new Date().toISOString().split('T')[0];
+      const todayDateStr = new Date().toLocaleDateString('en-CA');
 
       // Save punch in local attendance record if on same device
-      let attendance = JSON.parse(localStorage.getItem('og_attendance') || '[]');
+      let attendance = JSON.parse(localStorage.getItem(attKey) || '[]');
       const existingOnFloor = attendance.find(a => a.date === todayDateStr && a.memberId === member.id && !a.checkOutTime);
 
       let punchType = 'Check-In';
@@ -451,13 +472,13 @@
           status: 'On Floor'
         });
       }
-      localStorage.setItem('og_attendance', JSON.stringify(attendance));
+      localStorage.setItem(attKey, JSON.stringify(attendance));
 
       // 1. Post to Server API (SSE will broadcast this to Owner Desk!)
       try {
-        await fetch('/api/punch', {
+        await fetch(`/api/punch?gym=${encodeURIComponent(activeGymId)}`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'X-Gym-Id': activeGymId },
           body: JSON.stringify({
             memberId: member.id,
             memberName: member.name,
@@ -475,7 +496,7 @@
 
       // 2. BroadcastChannel for Instant Cross-Tab sync
       try {
-        const channel = new BroadcastChannel('og_fitness_sync');
+        const channel = new BroadcastChannel(`gymdesk_sync_${activeGymId}`);
         channel.postMessage({
           type: 'MEMBER_PUNCH',
           data: {
@@ -504,9 +525,14 @@
       document.getElementById('success-time').textContent = punchTime;
       document.getElementById('success-plan').textContent = member.planName || 'Standard Membership';
 
-      // Check if expiring in 2 days (today is 2026-11-22)
+      // Dynamic expiry check (<= 2 days remaining)
       const expiryAlert = document.getElementById('success-expiry-alert');
-      if (member.expiryDate === '2026-11-24') {
+      let showExpAlert = false;
+      if (member.expiryDate) {
+        const diffDays = Math.ceil((new Date(member.expiryDate) - new Date(todayDateStr)) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 2) showExpAlert = true;
+      }
+      if (showExpAlert) {
         expiryAlert.style.display = 'flex';
       } else {
         expiryAlert.style.display = 'none';
