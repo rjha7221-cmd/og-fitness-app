@@ -1,0 +1,32 @@
+[
+  {
+    "id": "pay-init-GD-1001-1",
+    "memberId": "GD-1001",
+    "memberName": "Rahul Sharma",
+    "type": "Admission",
+    "planName": "3 Months Strength",
+    "amount": 3999,
+    "mode": "UPI",
+    "date": "2026-12-05"
+  },
+  {
+    "id": "pay-init-GD-1002-2",
+    "memberId": "GD-1002",
+    "memberName": "Priya Patel",
+    "type": "Admission",
+    "planName": "1 Month Essential",
+    "amount": 1499,
+    "mode": "Cash",
+    "date": "2026-11-07"
+  },
+  {
+    "id": "pay-init-GD-1003-3",
+    "memberId": "GD-1003",
+    "memberName": "Amit Verma",
+    "type": "Admission",
+    "planName": "6 Months Pro Athlete",
+    "amount": 5000,
+    "mode": "UPI",
+    "date": "2026-11-29"
+  }
+]

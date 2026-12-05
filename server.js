@@ -349,7 +349,9 @@ function getTenantPaths(gymId) {
     membersFile: path.join(dir, 'members.json'),
     attendanceFile: path.join(dir, 'attendance.json'),
     expensesFile: path.join(dir, 'expenses.json'),
-    settingsFile: path.join(dir, 'settings.json')
+    settingsFile: path.join(dir, 'settings.json'),
+    paymentsFile: path.join(dir, 'payments.json'),
+    enquiriesFile: path.join(dir, 'enquiries.json')
   };
 }
 
@@ -464,10 +466,41 @@ function seedFreshDemoWorkspace() {
     city: 'Indore'
   });
 
+  const demoPayments = [
+    { id: 'pay-demo-1', memberId: 'GD-1001', memberName: 'Rahul Sharma', type: 'Admission', planName: '3 Months Strength', amount: 3999, mode: 'UPI', date: todayStr },
+    { id: 'pay-demo-2', memberId: 'GD-1002', memberName: 'Priya Patel', type: 'Admission', planName: '1 Month Essential', amount: 1499, mode: 'Cash', date: monthAgo },
+    { id: 'pay-demo-3', memberId: 'GD-1003', memberName: 'Amit Verma', type: 'Admission', planName: '6 Months Pro Athlete', amount: 5000, mode: 'UPI', date: sixDaysAgo }
+  ];
+
+  const demoEnquiries = [
+    {
+      id: 'enq-demo-1',
+      name: 'Rohan Malhotra',
+      phone: '9893011223',
+      goal: 'Fat Loss & Conditioning',
+      quotedPlan: '3 Months Strength (₹3,999)',
+      followUpDate: todayStr,
+      status: 'Trial Booked',
+      notes: 'Evening 7 PM trial visit'
+    },
+    {
+      id: 'enq-demo-2',
+      name: 'Neha Joshi',
+      phone: '9826044556',
+      goal: 'Weight Gain & Strength',
+      quotedPlan: '1 Month Essential (₹1,499)',
+      followUpDate: todayStr,
+      status: 'New',
+      notes: 'Asked for female batch timings'
+    }
+  ];
+
   saveStoredMembers('demo', demoMembers);
   saveStoredAttendance('demo', demoAttendance);
   saveStoredExpenses('demo', demoExpenses);
   saveStoredSettings('demo', demoSettings);
+  saveStoredPayments('demo', demoPayments);
+  saveStoredEnquiries('demo', demoEnquiries);
 }
 
 // Bootstrap SaaS config, separate Rishi's real gym from demo, and create real hashed credentials
@@ -575,7 +608,17 @@ bootstrapSaasDatabase();
 function resolveTenantId(req, parsedUrl) {
   const headerGym = req.headers['x-gym-id'];
   const queryGym = parsedUrl.searchParams.get('gym');
-  return sanitizeGymId(headerGym || queryGym || 'demo');
+  if (headerGym || queryGym) {
+    return sanitizeGymId(headerGym || queryGym);
+  }
+  const token = extractToken(req, parsedUrl);
+  if (token) {
+    const payload = verifyAuthToken(token, getSaasConfig().jwtSecret);
+    if (payload && payload.role === 'owner' && payload.gymId) {
+      return sanitizeGymId(payload.gymId);
+    }
+  }
+  return 'demo';
 }
 
 function getTenantRecord(gymId) {
@@ -688,6 +731,48 @@ function getStoredExpenses(gymId) {
 function saveStoredExpenses(gymId, expenses) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.expensesFile, JSON.stringify(expenses, null, 2), 'utf8');
+}
+
+function getStoredPayments(gymId) {
+  const p = getTenantPaths(gymId);
+  if (fs.existsSync(p.paymentsFile)) {
+    try { return JSON.parse(fs.readFileSync(p.paymentsFile, 'utf8')); } catch (e) {}
+  }
+  // Bootstrap from existing members' joinDate feesPaid once if paymentsFile doesn't exist
+  const members = getStoredMembers(gymId);
+  if (members.length > 0) {
+    const seeded = members
+      .filter(m => (parseFloat(m.feesPaid) || 0) > 0)
+      .map((m, idx) => ({
+        id: `pay-init-${m.id}-${idx}`,
+        memberId: m.id,
+        memberName: m.name,
+        type: 'Admission',
+        planName: m.planName || 'Membership',
+        amount: parseFloat(m.feesPaid) || 0,
+        mode: m.paymentMode || 'UPI',
+        date: m.joinDate || getTodayStrIST()
+      }));
+    fs.writeFileSync(p.paymentsFile, JSON.stringify(seeded, null, 2), 'utf8');
+    return seeded;
+  }
+  return [];
+}
+function saveStoredPayments(gymId, payments) {
+  const p = getTenantPaths(gymId);
+  fs.writeFileSync(p.paymentsFile, JSON.stringify(payments, null, 2), 'utf8');
+}
+
+function getStoredEnquiries(gymId) {
+  const p = getTenantPaths(gymId);
+  if (fs.existsSync(p.enquiriesFile)) {
+    try { return JSON.parse(fs.readFileSync(p.enquiriesFile, 'utf8')); } catch (e) {}
+  }
+  return [];
+}
+function saveStoredEnquiries(gymId, enquiries) {
+  const p = getTenantPaths(gymId);
+  fs.writeFileSync(p.enquiriesFile, JSON.stringify(enquiries, null, 2), 'utf8');
 }
 
 // ==========================================
@@ -1211,6 +1296,8 @@ const server = http.createServer(async (req, res) => {
       saveStoredMembers(gymId, []);
       saveStoredAttendance(gymId, []);
       saveStoredExpenses(gymId, []);
+      saveStoredPayments(gymId, []);
+      saveStoredEnquiries(gymId, []);
       saveStoredSettings(gymId, getDefaultSettingsForTenant(newTenant));
 
       if (payload.leadId) {
@@ -1462,6 +1549,8 @@ const server = http.createServer(async (req, res) => {
     pathname.startsWith('/api/members') ||
     pathname.startsWith('/api/attendance') ||
     pathname.startsWith('/api/expenses') ||
+    pathname.startsWith('/api/payments') ||
+    pathname.startsWith('/api/enquiries') ||
     pathname.startsWith('/api/settings') ||
     pathname.startsWith('/api/whatsapp');
 
@@ -1480,11 +1569,191 @@ const server = http.createServer(async (req, res) => {
     try {
       const member = await readJsonBody(req);
       const members = getStoredMembers(gymId);
+      const isNew = !members.some(m => m.id === member.id);
       const filtered = members.filter(m => m.id !== member.id);
       filtered.unshift(member);
       saveStoredMembers(gymId, filtered);
+
+      if (isNew && (parseFloat(member.feesPaid) || 0) > 0) {
+        const payments = getStoredPayments(gymId);
+        payments.unshift({
+          id: 'pay-' + Date.now(),
+          memberId: member.id,
+          memberName: member.name,
+          type: 'Admission',
+          planName: member.planName || 'Membership',
+          amount: parseFloat(member.feesPaid) || 0,
+          mode: member.paymentMode || 'UPI',
+          date: member.joinDate || getTodayStrIST()
+        });
+        saveStoredPayments(gymId, payments);
+      }
+
       broadcastToClients(gymId, { type: 'MEMBER_ADDED', data: member, timestamp: new Date().toISOString() });
       return sendJson(res, 200, { success: true, member });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/members/update' && req.method === 'POST') {
+    try {
+      const payload = await readJsonBody(req);
+      const members = getStoredMembers(gymId);
+      const idx = members.findIndex(m => m.id === payload.id);
+      if (idx === -1) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      const updated = {
+        ...members[idx],
+        name: payload.name !== undefined ? String(payload.name).trim() : members[idx].name,
+        phone: payload.phone !== undefined ? String(payload.phone).trim() : members[idx].phone,
+        gender: payload.gender !== undefined ? payload.gender : members[idx].gender,
+        age: payload.age !== undefined ? (parseInt(payload.age) || members[idx].age) : members[idx].age,
+        dob: payload.dob !== undefined ? payload.dob : members[idx].dob,
+        notes: payload.notes !== undefined ? payload.notes : members[idx].notes
+      };
+      members[idx] = updated;
+      saveStoredMembers(gymId, members);
+      return sendJson(res, 200, { success: true, member: updated });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/members/renew' && req.method === 'POST') {
+    try {
+      const { memberId, planId, planName, newExpiryDate, feesTotal, amountPaid, paymentMode, payDate } = await readJsonBody(req);
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => m.id === memberId);
+      if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      const payments = getStoredPayments(gymId);
+      const totalNum = parseFloat(feesTotal) || 0;
+      const paidNum = Math.max(0, parseFloat(amountPaid) || 0);
+      member.planId = planId || member.planId;
+      member.planName = planName || member.planName;
+      member.expiryDate = newExpiryDate || member.expiryDate;
+      member.feesTotal = totalNum;
+      member.feesPaid = paidNum;
+      member.paymentMode = paymentMode || member.paymentMode || 'UPI';
+      member.status = 'Active';
+      member.lastReminderDate = '';
+      saveStoredMembers(gymId, members);
+
+      let paymentRecord = null;
+      if (paidNum > 0) {
+        paymentRecord = {
+          id: 'pay-' + Date.now(),
+          memberId: member.id,
+          memberName: member.name,
+          type: 'Renewal',
+          planName: member.planName,
+          amount: paidNum,
+          mode: member.paymentMode,
+          date: payDate || getTodayStrIST()
+        };
+        payments.unshift(paymentRecord);
+        saveStoredPayments(gymId, payments);
+      }
+
+      return sendJson(res, 200, { success: true, member, payment: paymentRecord });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/members/pay-due' && req.method === 'POST') {
+    try {
+      const { memberId, amountPaid, paymentMode, payDate } = await readJsonBody(req);
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => m.id === memberId);
+      if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      const amt = Math.max(0, parseFloat(amountPaid) || 0);
+      if (amt <= 0) return sendJson(res, 400, { success: false, error: 'Valid payment amount daalein.' });
+
+      const payments = getStoredPayments(gymId);
+      member.feesPaid = (parseFloat(member.feesPaid) || 0) + amt;
+      if (paymentMode) member.paymentMode = paymentMode;
+      saveStoredMembers(gymId, members);
+
+      const paymentRecord = {
+        id: 'pay-' + Date.now(),
+        memberId: member.id,
+        memberName: member.name,
+        type: 'Due Collection',
+        planName: member.planName,
+        amount: amt,
+        mode: paymentMode || 'UPI',
+        date: payDate || getTodayStrIST()
+      };
+      payments.unshift(paymentRecord);
+      saveStoredPayments(gymId, payments);
+
+      return sendJson(res, 200, { success: true, member, payment: paymentRecord });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Payments History Ledger
+  if (pathname === '/api/payments' && req.method === 'GET') {
+    return sendJson(res, 200, getStoredPayments(gymId));
+  }
+
+  // Walk-In Enquiries CRM CRUD
+  if (pathname === '/api/enquiries' && req.method === 'GET') {
+    return sendJson(res, 200, getStoredEnquiries(gymId));
+  }
+
+  if (pathname === '/api/enquiries' && req.method === 'POST') {
+    try {
+      const payload = await readJsonBody(req);
+      if (!payload.name || !payload.phone) {
+        return sendJson(res, 400, { success: false, error: 'Visitor ka naam aur phone number zaroori hai.' });
+      }
+      const enquiries = getStoredEnquiries(gymId);
+      const item = {
+        id: payload.id || 'enq-' + Date.now(),
+        name: String(payload.name).trim(),
+        phone: String(payload.phone).replace(/\D/g, ''),
+        goal: payload.goal || 'General Fitness',
+        quotedPlan: payload.quotedPlan || '3 Months Strength',
+        followUpDate: payload.followUpDate || getTodayStrIST(),
+        status: payload.status || 'New',
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        createdAt: getTodayStrIST()
+      };
+      enquiries.unshift(item);
+      saveStoredEnquiries(gymId, enquiries);
+      return sendJson(res, 200, { success: true, enquiry: item });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/enquiries/update' && req.method === 'POST') {
+    try {
+      const { id, status, followUpDate, notes } = await readJsonBody(req);
+      const enquiries = getStoredEnquiries(gymId);
+      const item = enquiries.find(e => e.id === id);
+      if (!item) return sendJson(res, 404, { success: false, error: 'Enquiry nahi mili' });
+      if (status) item.status = status;
+      if (followUpDate) item.followUpDate = followUpDate;
+      if (notes !== undefined) item.notes = notes;
+      saveStoredEnquiries(gymId, enquiries);
+      return sendJson(res, 200, { success: true, enquiry: item });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/enquiries/delete' && req.method === 'POST') {
+    try {
+      const { id } = await readJsonBody(req);
+      const updated = getStoredEnquiries(gymId).filter(e => e.id !== id);
+      saveStoredEnquiries(gymId, updated);
+      return sendJson(res, 200, { success: true });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }

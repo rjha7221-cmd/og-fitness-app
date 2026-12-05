@@ -74,7 +74,8 @@ const DB_KEYS = {
   PLANS: 'plans',
   PAYMENTS: 'payments',
   SETTINGS: 'gym_settings',
-  EXPENSES: 'expenses'
+  EXPENSES: 'expenses',
+  ENQUIRIES: 'enquiries'
 };
 
 function getTodayDateString() {
@@ -152,6 +153,26 @@ async function initializeDatabase() {
       const serverExp = await resExp.json();
       if (Array.isArray(serverExp)) {
         localStorage.setItem(tenantKey(DB_KEYS.EXPENSES), JSON.stringify(serverExp));
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const resPay = await fetch('/api/payments');
+    if (resPay.ok) {
+      const serverPay = await resPay.json();
+      if (Array.isArray(serverPay)) {
+        localStorage.setItem(tenantKey(DB_KEYS.PAYMENTS), JSON.stringify(serverPay));
+      }
+    }
+  } catch (e) {}
+
+  try {
+    const resEnq = await fetch('/api/enquiries');
+    if (resEnq.ok) {
+      const serverEnq = await resEnq.json();
+      if (Array.isArray(serverEnq)) {
+        localStorage.setItem(tenantKey(DB_KEYS.ENQUIRIES), JSON.stringify(serverEnq));
       }
     }
   } catch (e) {}
@@ -342,6 +363,46 @@ function saveAttendance(records) {
 
 function getPlans() {
   return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.PLANS)) || '[]');
+}
+
+function getPayments() {
+  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.PAYMENTS)) || '[]');
+}
+
+function savePayments(payments) {
+  localStorage.setItem(tenantKey(DB_KEYS.PAYMENTS), JSON.stringify(payments));
+}
+
+function getEnquiries() {
+  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.ENQUIRIES)) || '[]');
+}
+
+function saveEnquiries(enquiries) {
+  localStorage.setItem(tenantKey(DB_KEYS.ENQUIRIES), JSON.stringify(enquiries));
+}
+
+function calculateRevenueForPeriod(period) {
+  const payments = getPayments();
+  if (payments.length > 0) {
+    return payments
+      .filter(p => isDateInPeriod(p.date, period))
+      .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+  }
+  const members = getMembers();
+  const filtered = period === 'all' ? members : members.filter(m => isDateInPeriod(m.joinDate, period));
+  return filtered.reduce((sum, m) => sum + (parseFloat(m.feesPaid) || 0), 0);
+}
+
+function calculateRevenueForDate(dateStr) {
+  const payments = getPayments();
+  if (payments.length > 0) {
+    return payments
+      .filter(p => p.date === dateStr)
+      .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
+  }
+  return getMembers()
+    .filter(m => m.joinDate === dateStr)
+    .reduce((sum, m) => sum + (parseFloat(m.feesPaid) || 0), 0);
 }
 
 function getDaysRemaining(expiryDateStr) {
@@ -543,6 +604,22 @@ function punchAttendance(memberId) {
     saveAttendance(attendance);
     audioEngine.playCheckOutChime();
 
+    // Sync to server API
+    fetch('/api/punch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId: member.id,
+        memberName: member.name,
+        phone: member.phone,
+        planName: member.planName,
+        expiryDate: member.expiryDate,
+        punchType: 'Check-Out',
+        punchTime: currentTime,
+        date: TODAY_STR
+      })
+    }).catch(() => {});
+
     showPunchModal(member, 'Check-Out', currentTime);
     showNotification(`Goodbye! ${member.name} punched OUT at ${currentTime}`, 'info');
   } else {
@@ -563,6 +640,22 @@ function punchAttendance(memberId) {
     attendance.unshift(newRecord);
     saveAttendance(attendance);
     audioEngine.playCheckInChime();
+
+    // Sync to server API
+    fetch('/api/punch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId: member.id,
+        memberName: member.name,
+        phone: member.phone,
+        planName: member.planName,
+        expiryDate: member.expiryDate,
+        punchType: 'Check-In',
+        punchTime: currentTime,
+        date: TODAY_STR
+      })
+    }).catch(() => {});
 
     showPunchModal(member, 'Check-In', currentTime, daysLeft);
     if (isExpired) {
@@ -712,6 +805,8 @@ function renderAllViews() {
   renderDailyReportForDate(selectedReportDate);
   renderBirthdayBanner();
   renderInactiveMembers();
+  renderPendingDuesCard();
+  renderEnquiriesTable();
   populateDietMemberSelect();
   renderDietPlanCanvas();
   renderExpensesView();
@@ -797,11 +892,8 @@ function renderMetrics() {
   const onFloor = todayAtt.filter(a => !a.checkOutTime);
   const expiring2Days = getExpiringMembers(2);
 
-  // Revenue for period
-  let totalRevenue = 0;
-  periodMembers.forEach(m => {
-    totalRevenue += (m.feesPaid || 0);
-  });
+  // Revenue for period (from payments ledger including renewals & due collections)
+  const totalRevenue = calculateRevenueForPeriod(selectedDashboardPeriod);
 
   const mCountEl = document.getElementById('metric-total-members');
   const attCountEl = document.getElementById('metric-today-attendance');
@@ -970,6 +1062,10 @@ function renderExpiryAlerts() {
         </div>
 
         <div class="flex items-center gap-2 self-end sm:self-center flex-wrap">
+          <button onclick="openRenewDueModal('${m.id}', 'renew')" title="Renew Membership Plan" class="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 font-bold text-xs flex items-center gap-1.5 border border-orange-200 transition">
+            <i class="fa-solid fa-arrows-rotate text-xs"></i>
+            <span>Renew</span>
+          </button>
           <button onclick="sendSingleWhatsAppAuto('${m.id}')" title="Send direct via WhatsApp Gateway" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition">
             <i class="fa-solid fa-paper-plane text-xs"></i>
             <span>Auto Send</span>
@@ -1112,6 +1208,12 @@ function renderMembersTable(
         </td>
         <td class="py-3.5 px-4 text-right">
           <div class="flex items-center justify-end gap-1.5">
+            <button onclick="openRenewDueModal('${m.id}', '${due > 0 ? 'due' : 'renew'}')" title="Renew Plan / Collect Due" class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center transition shadow-sm">
+              <i class="fa-solid fa-arrows-rotate text-xs"></i>
+            </button>
+            <button onclick="openEditMemberModal('${m.id}')" title="Edit Member" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center transition shadow-sm">
+              <i class="fa-solid fa-pen-to-square text-xs"></i>
+            </button>
             <button onclick="showMemberIdCard('${m.id}')" title="View Pass & QR" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-orange-50 hover:text-orange-600 text-slate-600 border border-slate-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-qrcode text-xs"></i>
             </button>
@@ -1272,11 +1374,8 @@ function renderDailyReportForDate(dateStr) {
   // 2. New Admissions on this date
   const dayAdmissions = members.filter(m => m.joinDate === dateStr);
 
-  // 3. Revenue on this date (from new admissions / payments made on that date)
-  let dayRevenue = 0;
-  dayAdmissions.forEach(m => {
-    dayRevenue += (m.feesPaid || 0);
-  });
+  // 3. Revenue on this date (from payments ledger including renewals & due collections)
+  const dayRevenue = calculateRevenueForDate(dateStr);
 
   // 4. Expiries on this date (whose membership expired on this date)
   const dayExpiries = members.filter(m => m.expiryDate === dateStr);
@@ -1574,6 +1673,10 @@ function applyGymSettings(s) {
   const autoCheckoutInput = document.getElementById('settings-auto-checkout-mins');
   if (autoCheckoutInput) autoCheckoutInput.value = s.autoCheckoutMinutes || 90;
 
+  const privPinInput = document.getElementById('settings-privacy-pin');
+  if (privPinInput) privPinInput.value = s.privacyPin || '';
+  if (typeof refreshPrivacyModeButton === 'function') refreshPrivacyModeButton(s);
+
   // WhatsApp Gateway Settings
   const wa = s.whatsapp || {};
   const waAuto = document.getElementById('settings-wa-auto');
@@ -1699,6 +1802,7 @@ async function saveGymSettings() {
   const eveningTiming = document.getElementById('settings-evening-timing')?.value.trim() || current.eveningTiming;
   const upiId = document.getElementById('settings-upi-id')?.value.trim() || current.upiId;
   const autoCheckoutMinutes = parseInt(document.getElementById('settings-auto-checkout-mins')?.value) || 90;
+  const privacyPin = document.getElementById('settings-privacy-pin')?.value.trim() || '';
 
   // Update plan prices
   const plans = getPlans();
@@ -1737,6 +1841,7 @@ async function saveGymSettings() {
     eveningTiming,
     upiId,
     autoCheckoutMinutes,
+    privacyPin,
     whatsapp,
     plans
   };
@@ -1940,8 +2045,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const plan = plans.find(p => p.id === planId);
       const joinDate = joinDateInput.value || TODAY_STR;
       const expiryDate = expiryDateInput.value;
-      const feesTotal = parseFloat(feesInput.value) || (plan ? plan.price : 0);
-      const feesPaid = parseFloat(paidInput.value) || feesTotal;
+      const parsedTotal = parseFloat(feesInput.value);
+      const feesTotal = !isNaN(parsedTotal) ? parsedTotal : (plan ? plan.price : 0);
+      const parsedPaid = parseFloat(paidInput.value);
+      const feesPaid = !isNaN(parsedPaid) ? parsedPaid : feesTotal;
 
       const newMember = {
         id: newId,
@@ -1963,6 +2070,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
       members.unshift(newMember);
       saveMembers(members);
+
+      if (feesPaid > 0) {
+        const payments = getPayments();
+        payments.unshift({
+          id: 'pay-' + Date.now(),
+          memberId: newId,
+          memberName: name,
+          type: 'Admission',
+          planName: newMember.planName,
+          amount: feesPaid,
+          mode: paymentMode,
+          date: joinDate
+        });
+        savePayments(payments);
+      }
+
+      if (window.convertingEnquiryId) {
+        await updateEnquiryStatus(window.convertingEnquiryId, 'Converted', true);
+        window.convertingEnquiryId = null;
+      }
 
       // Save to backend server
       try {
@@ -2952,7 +3079,7 @@ function renderExpensesView() {
   const filteredExpenses = expenses.filter(e => isDateInPeriod(e.date, periodFilter));
   const filteredMembers = members.filter(m => isDateInPeriod(m.joinDate, periodFilter));
 
-  const totalRevenue = filteredMembers.reduce((sum, m) => sum + (parseFloat(m.feesPaid) || 0), 0);
+  const totalRevenue = calculateRevenueForPeriod(periodFilter);
   const totalExpenses = filteredExpenses.reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
   const netProfit = totalRevenue - totalExpenses;
   const margin = totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : (totalExpenses > 0 ? -100 : 0);
@@ -3814,7 +3941,15 @@ function showSubscriptionLockOverlay(statusData) {
 
   if (priceEl) priceEl.textContent = `₹${yearlyPrice.toLocaleString('en-IN')} / Year`;
   if (expEl) expEl.textContent = tenant.expiryDate || '-';
-  if (upiEl) upiEl.textContent = seller.sellerUpi || 'gymdesk@upi';
+  const sellerUpi = seller.sellerUpi || 'gymdesk@upi';
+  if (upiEl) upiEl.textContent = sellerUpi;
+
+  const qrImg = document.getElementById('lock-upi-qr-img');
+  if (qrImg) {
+    const upiUri = `upi://pay?pa=${encodeURIComponent(sellerUpi)}&pn=GymDesk&am=${yearlyPrice}&cu=INR&tn=${encodeURIComponent('GymDesk License ' + (tenant.gymId || ''))}`;
+    qrImg.src = generateQrSvg(upiUri);
+    qrImg.classList.remove('hidden');
+  }
 
   if (waBtn) {
     const renewText = encodeURIComponent(
@@ -4078,6 +4213,707 @@ function logoutGymSession() {
   if (pinInput) pinInput.value = '';
   showAuthOverlay();
 }
+
+// ==========================================
+// REVENUE, RENEWALS, DUES, EDIT, ENQUIRIES & PRIVACY LOCK
+// ==========================================
+
+function _escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _formatINR(amount) {
+  return '₹' + Math.round(Number(amount) || 0).toLocaleString('en-IN');
+}
+
+function _addDaysToDateStr(baseDateStr, days) {
+  const parts = String(baseDateStr || getTodayDateString()).split('-').map(Number);
+  const d = parts.length === 3 && !parts.some(isNaN)
+    ? new Date(parts[0], parts[1] - 1, parts[2])
+    : new Date();
+  d.setDate(d.getDate() + (Number(days) || 30));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function _normalizeWaPhone(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 10) return '91' + digits;
+  return digits;
+}
+
+// --- 1. RENEW PLAN & COLLECT PENDING DUE MODAL ---
+
+function openRenewDueModal(memberId, initialTab = 'renew') {
+  const member = getMembers().find(m => m.id === memberId);
+  if (!member) {
+    showNotification('Member record nahi mila.', 'warning');
+    return;
+  }
+
+  const idInput = document.getElementById('rd-member-id');
+  const titleEl = document.getElementById('rd-member-title');
+  const subEl = document.getElementById('rd-member-sub');
+  const planSelect = document.getElementById('rd-plan-select');
+  const currentDueEl = document.getElementById('rd-current-due');
+  const dueAmtInput = document.getElementById('rd-due-amount');
+
+  if (idInput) idInput.value = member.id;
+  if (titleEl) titleEl.textContent = member.name || 'Member';
+  if (subEl) subEl.textContent = `${member.id} • ${member.phone || '-'} • Expiry: ${member.expiryDate || '-'}`;
+
+  const plans = getPlans();
+  if (planSelect) {
+    planSelect.innerHTML = plans.map(p =>
+      `<option value="${_escHtml(p.id)}">${_escHtml(p.name)} (${_formatINR(p.price)})</option>`
+    ).join('');
+    const matched = plans.find(p => p.id === member.planId || p.name === member.planName);
+    if (matched) planSelect.value = matched.id;
+  }
+
+  updateRenewCalc();
+
+  const due = Math.max(0, (Number(member.feesTotal) || 0) - (Number(member.feesPaid) || 0));
+  if (currentDueEl) currentDueEl.textContent = _formatINR(due);
+  if (dueAmtInput) dueAmtInput.value = due > 0 ? due : '';
+
+  switchRenewDueTab(initialTab === 'due' ? 'due' : 'renew');
+  document.getElementById('renew-due-modal')?.classList.add('active');
+}
+
+function closeRenewDueModal() {
+  document.getElementById('renew-due-modal')?.classList.remove('active');
+}
+
+function switchRenewDueTab(tab) {
+  const renewForm = document.getElementById('form-renew-member');
+  const dueForm = document.getElementById('form-collect-due');
+  const renewBtn = document.getElementById('rd-tab-renew');
+  const dueBtn = document.getElementById('rd-tab-due');
+
+  const isRenew = tab !== 'due';
+  if (renewForm) renewForm.classList.toggle('hidden', !isRenew);
+  if (dueForm) dueForm.classList.toggle('hidden', isRenew);
+
+  if (renewBtn) {
+    renewBtn.className = isRenew
+      ? 'pb-2 text-xs font-bold border-b-2 border-orange-500 text-orange-600'
+      : 'pb-2 text-xs font-semibold border-b-2 border-transparent text-slate-500';
+  }
+  if (dueBtn) {
+    dueBtn.className = !isRenew
+      ? 'pb-2 text-xs font-bold border-b-2 border-orange-500 text-orange-600'
+      : 'pb-2 text-xs font-semibold border-b-2 border-transparent text-slate-500';
+  }
+}
+
+function updateRenewCalc() {
+  const memberId = document.getElementById('rd-member-id')?.value;
+  const planId = document.getElementById('rd-plan-select')?.value;
+  const member = getMembers().find(m => m.id === memberId);
+  const plan = getPlans().find(p => p.id === planId);
+  if (!plan) return;
+
+  const totalInput = document.getElementById('rd-fees-total');
+  const paidInput = document.getElementById('rd-fees-paid');
+  const expiryInput = document.getElementById('rd-new-expiry');
+
+  if (totalInput) totalInput.value = Number(plan.price) || 0;
+  if (paidInput) paidInput.value = Number(plan.price) || 0;
+
+  const today = getTodayDateString();
+  const baseDate = (member && member.expiryDate && member.expiryDate >= today)
+    ? member.expiryDate
+    : today;
+  const duration = Number(plan.durationDays || plan.days || 30);
+  if (expiryInput) expiryInput.value = _addDaysToDateStr(baseDate, duration);
+}
+
+async function handleRenewMemberSubmit(e) {
+  e.preventDefault();
+  const memberId = document.getElementById('rd-member-id')?.value;
+  const planSelect = document.getElementById('rd-plan-select');
+  const planId = planSelect?.value || '';
+  const plan = getPlans().find(p => p.id === planId);
+  const planName = plan ? plan.name : (planSelect?.options[planSelect.selectedIndex]?.text || 'Plan');
+  const feesTotal = parseFloat(document.getElementById('rd-fees-total')?.value);
+  const amountPaid = parseFloat(document.getElementById('rd-fees-paid')?.value);
+  const newExpiryDate = document.getElementById('rd-new-expiry')?.value;
+  const paymentMode = document.getElementById('rd-pay-mode')?.value || 'UPI';
+
+  if (!memberId || isNaN(feesTotal) || isNaN(amountPaid) || !newExpiryDate) {
+    showNotification('Kripya renewal ke sabhi fields sahi bharein.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/members/renew', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId,
+        planId,
+        planName,
+        newExpiryDate,
+        feesTotal,
+        amountPaid,
+        paymentMode,
+        payDate: getTodayDateString()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Renewal failed');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === memberId);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+    }
+    if (data.payment) {
+      const payments = getPayments();
+      if (!payments.some(p => p.id === data.payment.id)) {
+        payments.unshift(data.payment);
+        savePayments(payments);
+      }
+    }
+
+    renderAllViews();
+    closeRenewDueModal();
+    showNotification(`✅ ${data.member?.name || 'Member'} ka plan renew ho gaya (Valid till ${newExpiryDate})!`, 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+async function handleCollectDueSubmit(e) {
+  e.preventDefault();
+  const memberId = document.getElementById('rd-member-id')?.value;
+  const amountPaid = parseFloat(document.getElementById('rd-due-amount')?.value);
+  const paymentMode = document.getElementById('rd-due-mode')?.value || 'UPI';
+
+  if (!memberId || isNaN(amountPaid) || amountPaid <= 0) {
+    showNotification('Kripya valid due amount daalein.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/members/pay-due', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        memberId,
+        amountPaid,
+        paymentMode,
+        payDate: getTodayDateString()
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Due collection failed');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === memberId);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+    }
+    if (data.payment) {
+      const payments = getPayments();
+      if (!payments.some(p => p.id === data.payment.id)) {
+        payments.unshift(data.payment);
+        savePayments(payments);
+      }
+    }
+
+    renderAllViews();
+    closeRenewDueModal();
+    showNotification(`✅ ${_formatINR(amountPaid)} pending fees receive ho gayi!`, 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+// --- 2. EDIT MEMBER DETAILS MODAL ---
+
+function openEditMemberModal(memberId) {
+  const member = getMembers().find(m => m.id === memberId);
+  if (!member) {
+    showNotification('Member nahi mila.', 'warning');
+    return;
+  }
+
+  document.getElementById('edit-m-id').value = member.id;
+  document.getElementById('edit-m-name').value = member.name || '';
+  document.getElementById('edit-m-phone').value = member.phone || '';
+  document.getElementById('edit-m-gender').value = member.gender || 'Male';
+  document.getElementById('edit-m-age').value = member.age || '';
+  document.getElementById('edit-m-dob').value = member.dob || '';
+  document.getElementById('edit-m-notes').value = member.notes || '';
+
+  document.getElementById('edit-member-modal')?.classList.add('active');
+}
+
+function closeEditMemberModal() {
+  document.getElementById('edit-member-modal')?.classList.remove('active');
+}
+
+async function handleEditMemberSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('edit-m-id')?.value;
+  const name = document.getElementById('edit-m-name')?.value.trim();
+  const phone = document.getElementById('edit-m-phone')?.value.trim();
+  const gender = document.getElementById('edit-m-gender')?.value || 'Male';
+  const ageVal = document.getElementById('edit-m-age')?.value;
+  const dob = document.getElementById('edit-m-dob')?.value || '';
+  const notes = document.getElementById('edit-m-notes')?.value.trim() || '';
+
+  if (!id || !name || !phone) {
+    showNotification('Name aur Phone zaroori hai.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/members/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id,
+        name,
+        phone,
+        gender,
+        age: ageVal ? Number(ageVal) : '',
+        dob,
+        notes
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Member update failed');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === id);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+    }
+
+    renderAllViews();
+    closeEditMemberModal();
+    showNotification(`✅ ${name} ki profile update ho gayi!`, 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+// --- 3. PENDING FEE DUES DASHBOARD CARD ---
+
+function renderPendingDuesCard() {
+  const listEl = document.getElementById('dashboard-dues-list');
+  const badgeEl = document.getElementById('dashboard-dues-badge');
+  if (!listEl || !badgeEl) return;
+
+  const pendingList = getMembers()
+    .map(m => ({
+      ...m,
+      due: Math.max(0, (Number(m.feesTotal) || 0) - (Number(m.feesPaid) || 0))
+    }))
+    .filter(m => m.due > 0)
+    .sort((a, b) => b.due - a.due);
+
+  const totalDue = pendingList.reduce((sum, m) => sum + m.due, 0);
+  badgeEl.textContent = `${_formatINR(totalDue)} Due`;
+
+  if (pendingList.length === 0) {
+    listEl.innerHTML = `
+      <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center text-xs text-emerald-700 font-semibold">
+        Sabhi members ki fees clear hai! Koi pending udhaari nahi 🎉
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = pendingList.map(m => `
+    <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/80 flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div class="text-xs font-bold text-slate-900 truncate">${_escHtml(m.name)}</div>
+        <div class="text-[10px] text-slate-500 font-mono truncate">${_escHtml(m.id)} • ${_escHtml(m.planName || 'Plan')}</div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-shrink-0">
+        <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-700 font-mono font-bold text-[11px]">${_formatINR(m.due)}</span>
+        <button type="button" onclick="sendDueReminderWhatsApp('${_escHtml(m.id)}')" title="WhatsApp Fee Reminder" class="w-7 h-7 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white flex items-center justify-center text-xs transition">
+          <i class="fa-brands fa-whatsapp"></i>
+        </button>
+        <button type="button" onclick="openRenewDueModal('${_escHtml(m.id)}', 'due')" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition">
+          Collect
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function sendDueReminderWhatsApp(memberId) {
+  const member = getMembers().find(m => m.id === memberId);
+  if (!member) return;
+  const waPhone = _normalizeWaPhone(member.phone);
+  if (!waPhone) {
+    showNotification('Member ka valid phone number nahi hai.', 'warning');
+    return;
+  }
+  const s = getSettings();
+  const due = Math.max(0, (Number(member.feesTotal) || 0) - (Number(member.feesPaid) || 0));
+  const upiText = s.upiId ? `\nAap UPI (${s.upiId}) par bhi pay kar sakte hain.` : '';
+  const msg = `Namaste ${member.name} ji,\n\n${s.gymName || 'Hamare Gym'} se reminder: Aapki membership (${member.planName || ''}) ki ${_formatINR(due)} fees pending hai.${upiText}\n\nKripya jaldi clear kar dein. Dhanyavaad!`;
+  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+// --- 4. WALK-IN ENQUIRIES CRM ---
+
+let activeEnquiryFilter = 'all';
+
+function setEnquiryFilter(filter) {
+  activeEnquiryFilter = filter || 'all';
+  const filters = ['all', 'New', 'Trial Booked', 'Converted'];
+  filters.forEach(f => {
+    const btn = document.getElementById('enq-pill-' + f);
+    if (!btn) return;
+    const isActive = f === activeEnquiryFilter;
+    btn.className = isActive
+      ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-orange-50 text-orange-600 border border-orange-200 transition'
+      : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 transition';
+  });
+  renderEnquiriesTable();
+}
+
+function renderEnquiriesTable() {
+  const tbody = document.getElementById('enquiries-table-body');
+  const countBadge = document.getElementById('enquiries-count-badge');
+  const sidebarBadge = document.getElementById('sidebar-enquiries-badge');
+
+  const enquiries = getEnquiries();
+  const openCount = enquiries.filter(e => e.status !== 'Converted').length;
+
+  if (sidebarBadge) {
+    sidebarBadge.textContent = openCount;
+    sidebarBadge.classList.toggle('hidden', openCount === 0);
+  }
+
+  if (!tbody) return;
+
+  const filtered = activeEnquiryFilter === 'all'
+    ? enquiries
+    : enquiries.filter(e => e.status === activeEnquiryFilter);
+
+  if (countBadge) {
+    countBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'Enquiry' : 'Enquiries'}`;
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="6" class="py-10 text-center text-slate-400 text-xs">
+          Koi walk-in enquiry nahi mili. "+ Add Walk-In" par click karke naye visitors save karein.
+        </td>
+      </tr>
+    `;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(enq => {
+    const isConverted = enq.status === 'Converted';
+    const statusBadgeClass = isConverted
+      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      : enq.status === 'Trial Booked'
+        ? 'bg-blue-50 text-blue-700 border-blue-200'
+        : 'bg-amber-50 text-amber-700 border-amber-200';
+
+    return `
+      <tr class="hover:bg-slate-50/70 transition">
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900">${_escHtml(enq.name)}</div>
+          <div class="text-[11px] font-mono text-slate-500">${_escHtml(enq.phone)}</div>
+          ${enq.notes ? `<div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]">${_escHtml(enq.notes)}</div>` : ''}
+        </td>
+        <td class="py-3 px-4 text-slate-700 font-medium">${_escHtml(enq.goal || '-')}</td>
+        <td class="py-3 px-4 text-slate-700 font-semibold">${_escHtml(enq.quotedPlan || '-')}</td>
+        <td class="py-3 px-4 font-mono text-slate-600">${_escHtml(enq.followUpDate || '-')}</td>
+        <td class="py-3 px-4">
+          <select onchange="updateEnquiryStatus('${_escHtml(enq.id)}', this.value)" class="px-2 py-1 rounded-lg text-[11px] font-bold border ${statusBadgeClass} focus:outline-none">
+            <option value="New" ${enq.status === 'New' ? 'selected' : ''}>New</option>
+            <option value="Trial Booked" ${enq.status === 'Trial Booked' ? 'selected' : ''}>Trial Booked</option>
+            <option value="Converted" ${enq.status === 'Converted' ? 'selected' : ''}>Converted</option>
+          </select>
+        </td>
+        <td class="py-3 px-4 text-right">
+          <div class="flex items-center justify-end gap-1.5">
+            <button type="button" onclick="sendEnquiryWhatsApp('${_escHtml(enq.id)}')" title="WhatsApp Offer" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold transition">
+              <i class="fa-brands fa-whatsapp"></i>
+            </button>
+            ${!isConverted ? `
+              <button type="button" onclick="convertEnquiryToMember('${_escHtml(enq.id)}')" class="px-2.5 py-1 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition">
+                Convert to Member
+              </button>
+            ` : `
+              <span class="px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700 text-[10px] font-bold">Joined</span>
+            `}
+            <button type="button" onclick="deleteEnquiry('${_escHtml(enq.id)}')" title="Delete Enquiry" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 text-[11px] transition">
+              <i class="fa-solid fa-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function openAddEnquiryModal() {
+  const form = document.getElementById('add-enquiry-form');
+  if (form) form.reset();
+
+  const planSelect = document.getElementById('enq-plan');
+  const plans = getPlans();
+  if (planSelect && plans.length > 0) {
+    planSelect.innerHTML = plans.map(p =>
+      `<option value="${_escHtml(p.name)}">${_escHtml(p.name)} (${_formatINR(p.price)})</option>`
+    ).join('');
+  }
+
+  const followupInput = document.getElementById('enq-followup');
+  if (followupInput) followupInput.value = _addDaysToDateStr(getTodayDateString(), 1);
+
+  document.getElementById('add-enquiry-modal')?.classList.add('active');
+}
+
+function closeAddEnquiryModal() {
+  document.getElementById('add-enquiry-modal')?.classList.remove('active');
+}
+
+async function handleEnquiryFormSubmit(e) {
+  e.preventDefault();
+  const name = document.getElementById('enq-name')?.value.trim();
+  const phone = document.getElementById('enq-phone')?.value.trim();
+  const goal = document.getElementById('enq-goal')?.value || 'Fitness';
+  const quotedPlan = document.getElementById('enq-plan')?.value || '';
+  const followUpDate = document.getElementById('enq-followup')?.value || getTodayDateString();
+  const status = document.getElementById('enq-status')?.value || 'New';
+  const notes = document.getElementById('enq-notes')?.value.trim() || '';
+
+  if (!name || !phone) {
+    showNotification('Visitor ka Naam aur Phone zaroori hai.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/enquiries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, phone, goal, quotedPlan, followUpDate, status, notes })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save enquiry');
+
+    const enquiries = getEnquiries();
+    if (data.enquiry) enquiries.unshift(data.enquiry);
+    saveEnquiries(enquiries);
+
+    renderEnquiriesTable();
+    closeAddEnquiryModal();
+    showNotification(`✅ ${name} ki Walk-In enquiry save ho gayi!`, 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+async function updateEnquiryStatus(id, status, silent = false) {
+  try {
+    const res = await fetch('/api/enquiries/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
+
+    const enquiries = getEnquiries();
+    const idx = enquiries.findIndex(e => e.id === id);
+    if (idx !== -1 && data.enquiry) {
+      enquiries[idx] = data.enquiry;
+      saveEnquiries(enquiries);
+    }
+    renderEnquiriesTable();
+    if (!silent) showNotification(`Status updated to ${status}`, 'info');
+  } catch (err) {
+    if (!silent) showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+function sendEnquiryWhatsApp(id) {
+  const enq = getEnquiries().find(e => e.id === id);
+  if (!enq) return;
+  const waPhone = _normalizeWaPhone(enq.phone);
+  if (!waPhone) {
+    showNotification('Visitor ka valid phone number nahi hai.', 'warning');
+    return;
+  }
+  const s = getSettings();
+  const msg = `Namaste ${enq.name} ji! 🙏\n\n${s.gymName || 'Hamare Gym'} me visit karne ke liye dhanyavaad. Aapke ${enq.goal || 'fitness'} goal ke liye humne *${enq.quotedPlan || 'Best Membership'}* plan suggest kiya tha.\n\nAaj ya kal Free Trial session ke liye zaroor aayein!`;
+  window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+}
+
+function convertEnquiryToMember(id) {
+  const enq = getEnquiries().find(e => e.id === id);
+  if (!enq) return;
+
+  window.convertingEnquiryId = id;
+
+  const nameInput = document.getElementById('form-name');
+  const phoneInput = document.getElementById('form-phone');
+  const planSelect = document.getElementById('form-plan');
+  const notesInput = document.getElementById('form-notes');
+
+  if (nameInput) nameInput.value = enq.name || '';
+  if (phoneInput) phoneInput.value = enq.phone || '';
+  if (notesInput && enq.notes) notesInput.value = enq.notes;
+
+  if (planSelect && enq.quotedPlan) {
+    const matched = getPlans().find(p => p.name === enq.quotedPlan);
+    if (matched) {
+      planSelect.value = matched.id;
+      planSelect.dispatchEvent(new Event('change'));
+    }
+  }
+
+  if (typeof switchTab === 'function') switchTab('new-member');
+  showNotification(`⚡ ${enq.name} ki details pre-fill ho gayi — Admission Save karein!`, 'info');
+}
+
+async function deleteEnquiry(id) {
+  if (!confirm('Kya aap is walk-in enquiry ko delete karna chahte hain?')) return;
+  try {
+    const res = await fetch('/api/enquiries/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
+
+    saveEnquiries(getEnquiries().filter(e => e.id !== id));
+    renderEnquiriesTable();
+    showNotification('Enquiry deleted.', 'info');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+// --- 5. STAFF vs OWNER PRIVACY LOCK PIN ---
+
+const PRIVACY_LOCKED_TABS = ['expenses', 'daily-report', 'settings'];
+let pendingPrivacyTab = null;
+
+function getPrivacyUnlockKey() {
+  const sess = getGymSession();
+  return 'gymdesk_privacy_unlocked_' + (sess?.tenantId || 'default');
+}
+
+function isPrivacyUnlocked() {
+  return sessionStorage.getItem(getPrivacyUnlockKey()) === '1';
+}
+
+function refreshPrivacyModeButton(settingsObj) {
+  const btn = document.getElementById('btn-privacy-mode-toggle');
+  if (!btn) return;
+  const s = settingsObj || getSettings();
+  const pin = String(s?.privacyPin || '').trim();
+  if (!pin) {
+    btn.classList.add('hidden');
+    return;
+  }
+  btn.classList.remove('hidden');
+  if (isPrivacyUnlocked()) {
+    btn.innerHTML = '<i class="fa-solid fa-lock text-amber-400"></i> <span>Lock Staff Mode</span>';
+    btn.className = 'w-full px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition';
+  } else {
+    btn.innerHTML = '<i class="fa-solid fa-key text-emerald-400"></i> <span>Unlock Owner Mode</span>';
+    btn.className = 'w-full px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition';
+  }
+}
+
+function checkPrivacyTabAccess(tabId) {
+  if (!PRIVACY_LOCKED_TABS.includes(tabId)) return true;
+  const pin = String(getSettings()?.privacyPin || '').trim();
+  if (!pin) return true;
+  if (isPrivacyUnlocked()) return true;
+
+  pendingPrivacyTab = tabId;
+  const input = document.getElementById('privacy-pin-input');
+  if (input) {
+    input.value = '';
+    setTimeout(() => input.focus(), 60);
+  }
+  document.getElementById('privacy-pin-modal')?.classList.add('active');
+  return false;
+}
+
+function togglePrivacyMode() {
+  const pin = String(getSettings()?.privacyPin || '').trim();
+  if (!pin) {
+    showNotification('Pehle Settings me Owner Privacy PIN set karein.', 'info');
+    return;
+  }
+  if (isPrivacyUnlocked()) {
+    sessionStorage.removeItem(getPrivacyUnlockKey());
+    refreshPrivacyModeButton();
+    const currentlyInLocked = PRIVACY_LOCKED_TABS.some(t => {
+      const el = document.getElementById('view-' + t);
+      return el && !el.classList.contains('hidden');
+    });
+    if (currentlyInLocked && typeof switchTab === 'function') {
+      switchTab('dashboard');
+    }
+    showNotification('🔒 Staff Mode ON: Expenses, Reports & Settings locked.', 'info');
+  } else {
+    pendingPrivacyTab = null;
+    const input = document.getElementById('privacy-pin-input');
+    if (input) {
+      input.value = '';
+      setTimeout(() => input.focus(), 60);
+    }
+    document.getElementById('privacy-pin-modal')?.classList.add('active');
+  }
+}
+
+function submitPrivacyPinUnlock(e) {
+  e.preventDefault();
+  const entered = document.getElementById('privacy-pin-input')?.value.trim() || '';
+  const actual = String(getSettings()?.privacyPin || '').trim();
+
+  if (entered !== actual) {
+    showNotification('❌ Galat Owner PIN! Dobara koshish karein.', 'error');
+    document.getElementById('privacy-pin-input')?.select();
+    return;
+  }
+
+  sessionStorage.setItem(getPrivacyUnlockKey(), '1');
+  const target = pendingPrivacyTab;
+  closePrivacyPinModal();
+  refreshPrivacyModeButton();
+  showNotification('🔓 Owner Mode Unlocked!', 'success');
+  if (target && typeof switchTab === 'function') {
+    switchTab(target);
+  }
+}
+
+function closePrivacyPinModal() {
+  document.getElementById('privacy-pin-modal')?.classList.remove('active');
+  pendingPrivacyTab = null;
+}
+
 
 
 
