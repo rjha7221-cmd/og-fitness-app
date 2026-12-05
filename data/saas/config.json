@@ -6,7 +6,7 @@
   "sellerPhone": "7440858141",
   "sellerUpi": "gymdesk@upi",
   "yearlyPrice": 4000,
-  "trialDays": 14,
+  "trialDays": 7,
   "jwtSecret": "fe9dc99c9d6da484c396840e23bfeab2c8fffd5d91ee2bebfd2365af48219567",
   "superAdminUsername": "rishi",
   "superAdminPasswordHash": "240cdf41cd43bb162cb9bbc1fe526441:c4b5e6ffb79d30281d12a16d82f959895ea9aae2c047585c1c58d17a5d4eee7c55527b6e8a79399dab51da45f9758619808b97e2b4d78a3a387079a21b336425"

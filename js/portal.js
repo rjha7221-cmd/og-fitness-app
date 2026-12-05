@@ -3933,6 +3933,10 @@ function showSubscriptionLockOverlay(statusData) {
     if (pill) pill.textContent = 'Account Suspended';
     if (titleEl) titleEl.textContent = `${tenant.gymName || 'Gym'} Access Suspended`;
     if (reasonEl) reasonEl.textContent = 'Aapke account ka access temporarily hold par hai. Kripya GymDesk support se contact karein.';
+  } else if (tenant.planType === 'Trial') {
+    if (pill) pill.textContent = '7-Day Free Trial Expired';
+    if (titleEl) titleEl.textContent = `${tenant.gymName || 'Gym'} Ka 7-Day Free Trial Complete Ho Gaya`;
+    if (reasonEl) reasonEl.textContent = `Aapka 7-Day Free Trial automatically expire ho gaya hai. Aapke sabhi members aur reports safe hain — ₹${yearlyPrice.toLocaleString('en-IN')}/year plan activate karke turant continue karein!`;
   } else {
     if (pill) pill.textContent = 'Yearly License Expired';
     if (titleEl) titleEl.textContent = `${tenant.gymName || 'Gym'} Ka Yearly Plan Expire Ho Gaya Hai`;

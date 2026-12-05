@@ -78,8 +78,8 @@
           <i class="fa-solid fa-right-to-bracket text-orange-600"></i>
           <span>Login (CRM / Admin)</span>
         </a>
-        <button onclick="openLeadModal('Yearly Plan (₹4,000/yr)')" class="btn-solar px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
-          <span>Start Free Trial</span>
+        <button onclick="openLeadModal('7-Day Free Trial')" class="btn-solar px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
+          <span>Start 7-Day Free Trial</span>
           <i class="fa-solid fa-arrow-right text-[10px]"></i>
         </button>
       </div>
@@ -108,9 +108,9 @@
         </p>
 
         <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
-          <button onclick="openLeadModal('14-Day Free Trial')" class="w-full sm:w-auto btn-solar px-6 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25">
+          <button onclick="openLeadModal('7-Day Free Trial')" class="w-full sm:w-auto btn-solar px-6 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25">
             <i class="fa-solid fa-rocket"></i>
-            <span>Start 14-Day Free Trial</span>
+            <span>Start 7-Day Free Trial</span>
           </button>
           <a href="/login.html" class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-white/10 hover:bg-white/15 text-white border border-white/15 flex items-center justify-center gap-2 transition">
             <i class="fa-solid fa-right-to-bracket text-orange-400"></i>
@@ -288,8 +288,8 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
           <span class="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">1</span>
-          <h3 class="font-bold text-slate-900 text-base pt-1">Apna Yearly License Activate Karein</h3>
-          <p class="text-xs text-slate-500 leading-relaxed">14-Day Free Trial lein ya ₹4,000/Year plan khareedkar apna Gym ID aur License Key paayein.</p>
+          <h3 class="font-bold text-slate-900 text-base pt-1">Apna Account Banayein (Instant!)</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">7-Day Free Trial khud 30 seconds me start karein ya ₹4,000/Year plan khareedkar apna Gym ID paayein.</p>
         </div>
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
           <span class="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">2</span>
@@ -338,8 +338,8 @@
                 <i class="fa-solid fa-crown"></i>
                 <span>Buy Yearly License (₹4,000)</span>
               </button>
-              <button onclick="openLeadModal('14-Day Free Trial')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                Ya 14-Day Free Trial Book Karein
+              <button onclick="openLeadModal('7-Day Free Trial')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                Ya 7-Day Free Trial Khud Banayein
               </button>
             </div>
           </div>
@@ -405,7 +405,7 @@
       <div class="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold">
         <a href="/login.html" class="hover:text-white transition">Unified Login Portal</a>
         <a href="/crm.html" class="hover:text-white transition">Gym Owner CRM</a>
-        <a href="#pricing" class="hover:text-white transition">14-Day Free Trial</a>
+        <a href="#pricing" class="hover:text-white transition">7-Day Free Trial</a>
         <a href="/login.html?tab=admin" class="text-orange-400 hover:text-orange-300 transition flex items-center gap-1">
           <i class="fa-solid fa-shield-halved text-[10px]"></i>
           <span>Seller SuperAdmin</span>
@@ -428,11 +428,19 @@
 
       <div>
         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-orange-100 text-orange-700">GymDesk Onboarding</span>
-        <h3 class="text-xl font-extrabold text-slate-900 mt-1" id="lead-modal-heading">Book Your GymDesk Account</h3>
-        <p class="text-xs text-slate-500">Apni details bharein — hamari team aapko turant Gym ID aur License Key activate karke degi.</p>
+        <h3 class="text-xl font-extrabold text-slate-900 mt-1" id="lead-modal-heading">Apna 7-Day Free Trial Account Banayein</h3>
+        <p class="text-xs text-slate-500" id="lead-modal-sub">Khud apna ID &amp; Password banayein — turant CRM khul jayega (7 din baad auto-expire hoga).</p>
       </div>
 
       <form id="saas-lead-form" onsubmit="submitSaasLead(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Select Option</label>
+          <select id="lead-plan-interest" onchange="onLeadPlanChange()" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none">
+            <option value="7-Day Free Trial">7-Day Free Trial (Create Own Account Now — Free)</option>
+            <option value="Yearly Plan (₹4,000/yr)">Yearly Plan — ₹4,000 / Year (All Features)</option>
+          </select>
+        </div>
+
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Aapke Gym Ka Naam *</label>
           <input type="text" id="lead-gym-name" required placeholder="e.g. Iron Paradise Fitness" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none">
@@ -449,40 +457,48 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Mobile Number *</label>
+          <input type="tel" id="lead-phone" required placeholder="e.g. 9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Mobile Number *</label>
-            <input type="tel" id="lead-phone" required placeholder="e.g. 9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+          <div id="lead-username-wrap">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Choose Username (Optional)</label>
+            <input type="text" id="lead-username" placeholder="Auto if blank" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Preferred Password (Optional)</label>
-            <input type="text" id="lead-preferred-password" placeholder="e.g. Gym@123" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" id="lead-pass-label">Create Password *</label>
+            <input type="password" id="lead-preferred-password" required minlength="4" placeholder="Min 4 chars (e.g. Gym@123)" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Select Plan</label>
-          <select id="lead-plan-interest" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-900 focus:outline-none">
-            <option value="Yearly Plan (₹4,000/yr)">Yearly Plan — ₹4,000 / Year (All Features)</option>
-            <option value="14-Day Free Trial">14-Day Free Trial (Test in My Gym)</option>
-          </select>
-        </div>
+        <div id="lead-form-error" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
 
         <button type="submit" id="btn-submit-lead" class="w-full btn-solar py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
-          <i class="fa-solid fa-paper-plane"></i>
-          <span>Request Instant Activation</span>
+          <i class="fa-solid fa-rocket"></i>
+          <span>Create Free Trial &amp; Open CRM</span>
         </button>
       </form>
 
-      <!-- Success Box after Lead Submit -->
+      <!-- Success Box after Trial Signup or Lead Submit -->
       <div id="lead-success-box" class="hidden space-y-4 text-center py-2">
         <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-2xl mx-auto">
           <i class="fa-solid fa-check"></i>
         </div>
         <div>
-          <h4 class="font-extrabold text-slate-900 text-base">Request Received! 🎉</h4>
-          <p class="text-xs text-slate-500 mt-1">Aapki request save ho gayi hai. Jaldi activation ke liye WhatsApp par confirm karein:</p>
+          <h4 class="font-extrabold text-slate-900 text-base" id="lead-success-title">7-Day Free Trial Active! 🎉</h4>
+          <p class="text-xs text-slate-500 mt-1" id="lead-success-sub">Aapka account ready hai! Login details note kar lein:</p>
         </div>
+        <div id="lead-trial-creds" class="hidden p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-left text-xs font-mono space-y-1.5">
+          <div class="flex justify-between"><span class="text-slate-500 font-sans">Login ID:</span> <span class="font-bold text-slate-900" id="trial-res-user">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500 font-sans">License Key:</span> <span class="font-bold text-slate-900" id="trial-res-license">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500 font-sans">Valid Till (7 Days):</span> <span class="font-bold text-orange-600" id="trial-res-expiry">-</span></div>
+        </div>
+        <a id="trial-open-crm-btn" href="/crm.html" class="hidden w-full btn-solar py-3 rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2 shadow-sm">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Open My Gym CRM Now</span>
+        </a>
         <a id="lead-wa-direct-btn" href="#" target="_blank" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs uppercase flex items-center justify-center gap-2 transition shadow-sm">
           <i class="fa-brands fa-whatsapp text-base"></i>
           <span>Complete on WhatsApp Now</span>
@@ -512,14 +528,44 @@
       } catch (e) {}
     }
 
+    function onLeadPlanChange() {
+      const plan = document.getElementById('lead-plan-interest')?.value || '7-Day Free Trial';
+      const isTrial = plan.includes('Trial');
+      const heading = document.getElementById('lead-modal-heading');
+      const sub = document.getElementById('lead-modal-sub');
+      const passLabel = document.getElementById('lead-pass-label');
+      const passInput = document.getElementById('lead-preferred-password');
+      const userWrap = document.getElementById('lead-username-wrap');
+      const btn = document.getElementById('btn-submit-lead');
+
+      if (isTrial) {
+        if (heading) heading.textContent = 'Apna 7-Day Free Trial Account Banayein';
+        if (sub) sub.textContent = 'Khud apna ID & Password set karein — turant CRM khul jayega (7 din baad auto-expire hoga).';
+        if (passLabel) passLabel.textContent = 'Create Password *';
+        if (passInput) passInput.required = true;
+        if (userWrap) userWrap.classList.remove('hidden');
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-rocket"></i> <span>Create Free Trial & Open CRM</span>';
+      } else {
+        if (heading) heading.textContent = 'Book Yearly Plan (₹4,000/Year)';
+        if (sub) sub.textContent = 'Apni details bharein — hamari team aapko turant Yearly License activate karke degi.';
+        if (passLabel) passLabel.textContent = 'Preferred Password (Optional)';
+        if (passInput) passInput.required = false;
+        if (userWrap) userWrap.classList.add('hidden');
+        if (btn) btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Request Instant Activation</span>';
+      }
+    }
+
     function openLeadModal(plan) {
       const modal = document.getElementById('saas-lead-modal');
       const select = document.getElementById('lead-plan-interest');
       const form = document.getElementById('saas-lead-form');
       const successBox = document.getElementById('lead-success-box');
+      const errBox = document.getElementById('lead-form-error');
       if (form) form.classList.remove('hidden');
       if (successBox) successBox.classList.add('hidden');
+      if (errBox) errBox.classList.add('hidden');
       if (select && plan) select.value = plan;
+      onLeadPlanChange();
       if (modal) {
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -540,48 +586,93 @@
       const ownerName = document.getElementById('lead-owner-name').value.trim();
       const city = document.getElementById('lead-city').value.trim();
       const phone = document.getElementById('lead-phone').value.trim();
-      const preferredPassword = document.getElementById('lead-preferred-password')?.value.trim() || '';
+      const username = document.getElementById('lead-username')?.value.trim() || '';
+      const password = document.getElementById('lead-preferred-password')?.value.trim() || '';
       const planInterest = document.getElementById('lead-plan-interest').value;
+      const isTrial = planInterest.includes('Trial');
       const btn = document.getElementById('btn-submit-lead');
+      const errBox = document.getElementById('lead-form-error');
+
+      if (errBox) errBox.classList.add('hidden');
 
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Submitting...</span>';
+        btn.innerHTML = isTrial
+          ? '<i class="fa-solid fa-spinner fa-spin"></i> <span>Creating Your Trial CRM...</span>'
+          : '<i class="fa-solid fa-spinner fa-spin"></i> <span>Submitting...</span>';
       }
 
       try {
-        const res = await fetch('/api/saas/trial-request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ gymName, ownerName, city, phone, preferredPassword, planInterest })
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) throw new Error(data.error || 'Submission error');
+        if (isTrial) {
+          const res = await fetch('/api/saas/register-trial', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gymName, ownerName, city, phone, username, password })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || 'Trial registration error');
 
-        const sellerPhone = String((data.sellerInfo && data.sellerInfo.sellerPhone) || publicSellerInfo.sellerPhone || '7440858141').replace(/\D/g, '');
-        const waPhone = sellerPhone.length === 10 ? '91' + sellerPhone : sellerPhone;
-        const msg = encodeURIComponent(
-          `🚀 *NEW GYMDESK CRM REQUEST*\n\n` +
-          `🏋️ *Gym:* ${gymName}\n` +
-          `👤 *Owner:* ${ownerName}\n` +
-          `📱 *Phone:* ${phone}\n` +
-          `📍 *City:* ${city || '-'}\n` +
-          `👑 *Plan:* ${planInterest}\n\n` +
-          `Kripya mera GymDesk account activate karein!`
-        );
+          localStorage.setItem('gymdesk_session', JSON.stringify({
+            token: data.token,
+            gymId: data.tenant.gymId,
+            gymName: data.tenant.gymName,
+            username: data.tenant.username,
+            licenseKey: data.tenant.licenseKey,
+            isDemo: false
+          }));
 
-        const waBtn = document.getElementById('lead-wa-direct-btn');
-        if (waBtn) waBtn.href = `https://wa.me/${waPhone}?text=${msg}`;
+          document.getElementById('lead-success-title').textContent = '7-Day Free Trial Active! 🎉';
+          document.getElementById('lead-success-sub').textContent = 'Aapka Gym CRM account ban gaya hai! Ab sidha apna dashboard kholein:';
+          document.getElementById('trial-res-user').textContent = data.credentials.username;
+          document.getElementById('trial-res-license').textContent = data.credentials.licenseKey;
+          document.getElementById('trial-res-expiry').textContent = data.credentials.expiryDate;
+          document.getElementById('lead-trial-creds').classList.remove('hidden');
+          document.getElementById('trial-open-crm-btn').classList.remove('hidden');
+          document.getElementById('lead-wa-direct-btn').classList.add('hidden');
+        } else {
+          const res = await fetch('/api/saas/trial-request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ gymName, ownerName, city, phone, preferredPassword: password, planInterest })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.error || 'Submission error');
+
+          const sellerPhone = String((data.sellerInfo && data.sellerInfo.sellerPhone) || publicSellerInfo.sellerPhone || '7440858141').replace(/\D/g, '');
+          const waPhone = sellerPhone.length === 10 ? '91' + sellerPhone : sellerPhone;
+          const msg = encodeURIComponent(
+            `🚀 *NEW GYMDESK YEARLY REQUEST*\n\n` +
+            `🏋️ *Gym:* ${gymName}\n` +
+            `👤 *Owner:* ${ownerName}\n` +
+            `📱 *Phone:* ${phone}\n` +
+            `📍 *City:* ${city || '-'}\n` +
+            `👑 *Plan:* ${planInterest}\n\n` +
+            `Kripya mera GymDesk Yearly License activate karein!`
+          );
+
+          const waBtn = document.getElementById('lead-wa-direct-btn');
+          if (waBtn) {
+            waBtn.href = `https://wa.me/${waPhone}?text=${msg}`;
+            waBtn.classList.remove('hidden');
+          }
+          document.getElementById('lead-success-title').textContent = 'Request Received! 🎉';
+          document.getElementById('lead-success-sub').textContent = 'Aapki request save ho gayi hai. Jaldi activation ke liye WhatsApp par confirm karein:';
+          document.getElementById('lead-trial-creds').classList.add('hidden');
+          document.getElementById('trial-open-crm-btn').classList.add('hidden');
+        }
 
         document.getElementById('saas-lead-form').classList.add('hidden');
         document.getElementById('lead-success-box').classList.remove('hidden');
       } catch (err) {
-        alert('Error: ' + err.message);
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Request Instant Activation</span>';
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        } else {
+          alert('Error: ' + err.message);
         }
+      } finally {
+        onLeadPlanChange();
+        if (btn) btn.disabled = false;
       }
     }
 

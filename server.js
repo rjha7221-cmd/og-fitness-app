@@ -242,7 +242,7 @@ function getSaasConfig() {
   if (!cfg.sellerPhone) { cfg.sellerPhone = '7440858141'; dirty = true; }
   if (!cfg.sellerUpi) { cfg.sellerUpi = 'gymdesk@upi'; dirty = true; }
   if (!cfg.yearlyPrice) { cfg.yearlyPrice = 4000; dirty = true; }
-  if (!cfg.trialDays) { cfg.trialDays = 14; dirty = true; }
+  if (!cfg.trialDays || cfg.trialDays === 14) { cfg.trialDays = 7; dirty = true; }
   if (!cfg.jwtSecret) { cfg.jwtSecret = crypto.randomBytes(32).toString('hex'); dirty = true; }
   if (!cfg.superAdminUsername) { cfg.superAdminUsername = 'rishi'; dirty = true; }
   if (!cfg.superAdminPasswordHash) {
@@ -635,7 +635,10 @@ function isTenantAccessAllowed(gymId) {
   }
   const daysLeft = getDaysDiff(tenant.expiryDate);
   if (!tenant.isDemo && daysLeft < 0) {
-    return { allowed: false, reason: 'EXPIRED', tenant, daysLeft, message: 'Aapka ₹4,000 Yearly Plan expire ho chuka hai.' };
+    const expiredMsg = tenant.planType === 'Trial'
+      ? 'Aapka 7-Day Free Trial khatam ho chuka hai! Continue karne ke liye ₹4,000 Yearly Plan activate karein.'
+      : 'Aapka ₹4,000 Yearly Plan expire ho chuka hai.';
+    return { allowed: false, reason: 'EXPIRED', tenant, daysLeft, message: expiredMsg };
   }
   return { allowed: true, tenant, daysLeft };
 }
@@ -1049,12 +1052,142 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Self-Serve 7-Day Free Trial Account Signup (Auto-creates account & logs owner in)
+  if (pathname === '/api/saas/register-trial' && req.method === 'POST') {
+    try {
+      const payload = await readJsonBody(req);
+      const cfg = getSaasConfig();
+      const tenants = getTenants();
+
+      const gymName = String(payload.gymName || '').trim();
+      const ownerName = String(payload.ownerName || 'Gym Owner').trim();
+      const city = String(payload.city || '').trim();
+      const rawPhone = String(payload.phone || '').replace(/\D/g, '');
+      const normalizedPhone = rawPhone.length > 10 ? rawPhone.slice(-10) : rawPhone;
+      const password = String(payload.password || '').trim();
+      const rawUsername = String(payload.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+
+      if (!gymName || normalizedPhone.length < 10) {
+        return sendJson(res, 400, { success: false, error: 'Gym ka naam aur valid 10-digit mobile number zaroori hai.' });
+      }
+      if (!password || password.length < 4) {
+        return sendJson(res, 400, { success: false, error: 'Kam se kam 4 characters ka Password set karein.' });
+      }
+
+      // Prevent repeat free trials on same mobile number
+      const existingByPhone = tenants.find(t => {
+        if (t.isDemo) return false;
+        const tDigits = String(t.phone || '').replace(/\D/g, '');
+        const tLast10 = tDigits.length > 10 ? tDigits.slice(-10) : tDigits;
+        return tLast10 && tLast10 === normalizedPhone;
+      });
+      if (existingByPhone) {
+        return sendJson(res, 409, {
+          success: false,
+          error: 'Is mobile number par pehle se GymDesk account/trial bana hua hai. Apne Login ID se login karein.'
+        });
+      }
+
+      let username = rawUsername;
+      if (username) {
+        if (username.length < 3) {
+          return sendJson(res, 400, { success: false, error: 'Username kam se kam 3 letters ka hona chahiye.' });
+        }
+        if (tenants.some(t => (t.username || '').toLowerCase() === username)) {
+          return sendJson(res, 409, { success: false, error: `Username "${username}" pehle se registered hai. Koi aur username chunein.` });
+        }
+      } else {
+        username = generateUsername(gymName, tenants);
+      }
+
+      let gymId = generateGymSlug(gymName);
+      while (tenants.some(t => t.gymId === gymId)) {
+        gymId = generateGymSlug(gymName);
+      }
+
+      const trialDays = parseInt(cfg.trialDays) || 7;
+      const todayStr = getTodayStrIST();
+      const expiryDate = addDaysToDateStr(todayStr, trialDays);
+
+      const newTenant = {
+        gymId,
+        gymName,
+        ownerName,
+        username,
+        phone: normalizedPhone,
+        email: String(payload.email || '').trim(),
+        city,
+        planType: 'Trial',
+        yearlyFee: 0,
+        totalRevenuePaid: 0,
+        startDate: todayStr,
+        expiryDate,
+        status: 'Active',
+        licenseKey: generateLicenseKey(),
+        passwordHash: hashPassword(password),
+        createdAt: new Date().toISOString(),
+        isDemo: false,
+        selfRegistered: true
+      };
+
+      tenants.unshift(newTenant);
+      saveTenants(tenants);
+
+      // Clean starter CRM workspace (no fake demo clutter)
+      saveStoredMembers(gymId, []);
+      saveStoredAttendance(gymId, []);
+      saveStoredExpenses(gymId, []);
+      saveStoredPayments(gymId, []);
+      saveStoredEnquiries(gymId, []);
+      saveStoredSettings(gymId, getDefaultSettingsForTenant(newTenant));
+
+      // Record lead in SuperAdmin CRM for seller follow-up before trial ends
+      const leads = getLeads();
+      leads.unshift({
+        id: 'lead-' + Date.now(),
+        gymName,
+        ownerName,
+        phone: normalizedPhone,
+        email: String(payload.email || '').trim(),
+        city,
+        planInterest: `${trialDays}-Day Free Trial (Self-Signup)`,
+        status: 'Converted',
+        createdAt: new Date().toISOString(),
+        notes: `Auto trial started till ${expiryDate} (Username: ${username})`
+      });
+      saveLeads(leads);
+
+      const token = createAuthToken({
+        role: 'owner',
+        gymId: newTenant.gymId,
+        username: newTenant.username,
+        isDemo: false
+      }, cfg.jwtSecret, 7);
+
+      return sendJson(res, 200, {
+        success: true,
+        token,
+        tenant: sanitizeTenantForPublicResponse(newTenant),
+        trialDays,
+        credentials: {
+          username,
+          licenseKey: newTenant.licenseKey,
+          gymId: newTenant.gymId,
+          expiryDate
+        },
+        sellerInfo: getPublicSellerInfo()
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   // Real Gym Owner Login (Username / Phone / Email / License Key + Password)
   if (pathname === '/api/auth/gym-login' && req.method === 'POST') {
     try {
       const { identifier, password, isDemoLaunch } = await readJsonBody(req);
       if (isDemoLaunch) {
-        return sendJson(res, 403, { success: false, error: 'Public Live Demo disable kar diya gaya hai. Kripya apna real Login ID & Password daalein ya 14-Day Free Trial request karein.' });
+        return sendJson(res, 403, { success: false, error: 'Public Live Demo disable kar diya gaya hai. Kripya apna real Login ID & Password daalein ya 7-Day Free Trial start karein.' });
       }
       const cfg = getSaasConfig();
       const tenants = getTenants();
@@ -1077,7 +1210,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (tenant.isDemo) {
-        return sendJson(res, 403, { success: false, error: 'Public Demo disable hai. 14-Day Free Trial ya apna Gym Account ID use karein.' });
+        return sendJson(res, 403, { success: false, error: 'Public Demo disable hai. 7-Day Free Trial ya apna Gym Account ID use karein.' });
       }
 
       if (!password || !verifyPassword(password, tenant.passwordHash)) {
@@ -1250,7 +1383,7 @@ const server = http.createServer(async (req, res) => {
       const email = String(payload.email || '').trim();
       const city = String(payload.city || '').trim();
       const planType = payload.planType || 'Yearly';
-      const durationDays = parseInt(payload.durationDays) || (planType === 'Trial' ? (cfg.trialDays || 14) : 365);
+      const durationDays = parseInt(payload.durationDays) || (planType === 'Trial' ? (cfg.trialDays || 7) : 365);
       const fee = planType === 'Trial' ? 0 : (parseFloat(payload.yearlyFee) || cfg.yearlyPrice || 4000);
 
       if (!gymName || !phone) {
@@ -1563,7 +1696,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { success: false, error: 'Session invalid ya expired. Kripya login karein.' });
     }
     const access = isTenantAccessAllowed(gymId);
-    if (!access.allowed && req.method === 'POST') {
+    if (!access.allowed) {
       return sendJson(res, 403, { success: false, code: access.reason, error: access.message });
     }
   }
