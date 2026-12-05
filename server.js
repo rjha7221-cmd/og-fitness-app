@@ -954,11 +954,11 @@ function verifyAdminRequest(req, parsedUrl) {
 }
 
 function verifyTenantAuth(req, parsedUrl, gymId) {
-  if (gymId === 'demo') return { role: 'owner', gymId: 'demo', isDemo: true };
+  if (gymId === 'demo') return null;
   const cfg = getSaasConfig();
   const token = extractToken(req, parsedUrl);
   const payload = verifyAuthToken(token, cfg.jwtSecret);
-  if (payload && payload.role === 'owner' && payload.gymId === gymId) {
+  if (payload && payload.role === 'owner' && payload.gymId === gymId && !payload.isDemo) {
     return payload;
   }
   return null;
@@ -1053,13 +1053,14 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/auth/gym-login' && req.method === 'POST') {
     try {
       const { identifier, password, isDemoLaunch } = await readJsonBody(req);
+      if (isDemoLaunch) {
+        return sendJson(res, 403, { success: false, error: 'Public Live Demo disable kar diya gaya hai. Kripya apna real Login ID & Password daalein ya 14-Day Free Trial request karein.' });
+      }
       const cfg = getSaasConfig();
       const tenants = getTenants();
 
       let tenant = null;
-      if (isDemoLaunch) {
-        tenant = tenants.find(t => t.gymId === 'demo' && t.isDemo);
-      } else if (identifier) {
+      if (identifier) {
         const cleanId = String(identifier).trim().toLowerCase();
         const cleanDigits = cleanId.replace(/\D/g, '');
         tenant = tenants.find(t =>
@@ -1075,10 +1076,12 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 401, { success: false, error: 'Invalid Login ID! Username, Phone ya License Key check karein.' });
       }
 
-      if (!isDemoLaunch) {
-        if (!password || !verifyPassword(password, tenant.passwordHash)) {
-          return sendJson(res, 401, { success: false, error: 'Galat Password! Kripya sahi password daalein.' });
-        }
+      if (tenant.isDemo) {
+        return sendJson(res, 403, { success: false, error: 'Public Demo disable hai. 14-Day Free Trial ya apna Gym Account ID use karein.' });
+      }
+
+      if (!password || !verifyPassword(password, tenant.passwordHash)) {
+        return sendJson(res, 401, { success: false, error: 'Galat Password! Kripya sahi password daalein.' });
       }
 
       const token = createAuthToken({
@@ -1987,9 +1990,11 @@ const server = http.createServer(async (req, res) => {
   // ------------------------------------------
   // D. STATIC FILE SERVING & CLEAN SAAS ROUTES
   // ------------------------------------------
-  let safePath = path.normalize(pathname).replace(/^(\.\.[\/\\])+/, '');
-  if (safePath === '/' || safePath === '\\') {
+  let safePath = path.posix.normalize(String(pathname || '/').replace(/\\/g, '/')).replace(/^(\.\.\/)+/, '');
+  if (safePath === '/') {
     safePath = '/index.html';
+  } else if (safePath === '/login' || safePath === '/signin') {
+    safePath = '/login.html';
   } else if (safePath === '/crm' || safePath === '/app') {
     safePath = '/crm.html';
   } else if (safePath === '/admin' || safePath === '/superadmin') {

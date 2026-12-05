@@ -456,7 +456,7 @@
       tbody.innerHTML = list.map(t => {
         let statusBadge = '';
         if (t.isDemo) {
-          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Public Live Demo</span>';
+          statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Internal Sandbox</span>';
         } else if (t.status === 'Suspended') {
           statusBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Suspended</span>';
         } else if (t.isExpired) {
@@ -465,7 +465,7 @@
           statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Active (${t.daysRemaining}d)</span>`;
         }
 
-        const loginLink = `${window.location.origin}/crm.html?gym=${encodeURIComponent(t.gymId)}`;
+        const loginLink = `${window.location.origin}/login.html?gym=${encodeURIComponent(t.gymId)}`;
         const waMsg = encodeURIComponent(
           `🎉 *GYMDESK CRM ACCOUNT*\n\n` +
           `Namaste *${t.ownerName}* Ji,\n` +
@@ -513,7 +513,7 @@
                     <i class="fa-solid fa-trash-can"></i>
                   </button>
                 ` : `
-                  <a href="/crm.html?demo=true" target="_blank" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold">Open Demo</a>
+                  <span class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-semibold">Protected Sandbox</span>
                 `}
               </div>
             </td>
@@ -614,7 +614,7 @@
     }
 
     function showCredentialsModal({ gymName, ownerName, phone, username, password, licenseKey, gymId, planType, expiryDate }) {
-      const loginUrl = `${window.location.origin}/crm.html?gym=${encodeURIComponent(gymId)}`;
+      const loginUrl = `${window.location.origin}/login.html?gym=${encodeURIComponent(gymId)}`;
       document.getElementById('cred-gym-title').textContent = `${gymName} ke login credentials ready hain:`;
       document.getElementById('cred-username').textContent = username;
       document.getElementById('cred-password').textContent = password;

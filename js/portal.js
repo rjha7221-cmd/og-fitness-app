@@ -52,7 +52,7 @@ function tenantKey(baseKey) {
     }
 
     const response = await originalFetch(input, init);
-    if (isTenantApi && response.status === 401 && getActiveGymId() !== 'demo') {
+    if (isTenantApi && response.status === 401) {
       logoutGymSession();
     } else if (isTenantApi && response.status === 403) {
       try {
@@ -4042,17 +4042,10 @@ async function startWorkspaceRuntime() {
 
 async function bootstrapGymAuthAndPortal() {
   const params = new URLSearchParams(window.location.search);
-  const demoParam = params.get('demo');
   const keyParam = params.get('key');
   const gymParam = params.get('gym');
 
-  // 1. Direct Demo Launch (?demo=true or ?demo=1) -> Launches isolated Apex Demo Fitness workspace
-  if (demoParam === 'true' || demoParam === '1') {
-    await launchDemoGymSession();
-    return;
-  }
-
-  // 2. If ?key= or ?gym= provided in URL, pre-fill Login ID box for owner to enter Password
+  // If ?key= or ?gym= provided in URL, pre-fill Login ID box for owner to enter Password
   let sess = getGymSession();
   if ((keyParam || gymParam) && (!sess || !sess.token || (gymParam && sess.gymId !== gymParam))) {
     const idInput = document.getElementById('auth-gym-identifier');
@@ -4061,7 +4054,8 @@ async function bootstrapGymAuthAndPortal() {
     return;
   }
 
-  if (!sess || !sess.gymId || (!sess.isDemo && !sess.token)) {
+  // Strictly require a real signed token session (no passwordless demo bypass)
+  if (!sess || !sess.gymId || !sess.token) {
     showAuthOverlay();
     return;
   }
@@ -4132,36 +4126,6 @@ async function handleGymLoginSubmit(e) {
       btn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Login to GymDesk CRM</span>';
     }
   }
-}
-
-async function launchDemoGymSession() {
-  try {
-    const res = await fetch('/api/auth/gym-login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ isDemoLaunch: true })
-    });
-    const data = await res.json();
-    if (res.ok && data.success && data.tenant) {
-      setGymSession({
-        token: data.token,
-        gymId: data.tenant.gymId,
-        gymName: data.tenant.gymName,
-        username: data.tenant.username,
-        licenseKey: data.tenant.licenseKey,
-        isDemo: true
-      });
-    } else {
-      setGymSession({ gymId: 'demo', gymName: 'Apex Demo Fitness', username: 'demo', licenseKey: 'GD-DEMO-2027', isDemo: true });
-    }
-  } catch (e) {
-    setGymSession({ gymId: 'demo', gymName: 'Apex Demo Fitness', username: 'demo', licenseKey: 'GD-DEMO-2027', isDemo: true });
-  }
-  hideAuthOverlay();
-  hideSubscriptionLockOverlay();
-  showNotification('⚡ Live Demo Gym CRM Loaded! (Sample Demo Data)', 'success');
-  await checkTenantSubscriptionStatus();
-  await startWorkspaceRuntime();
 }
 
 async function handleChangeOwnerPassword() {
