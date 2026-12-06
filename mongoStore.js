@@ -52,11 +52,24 @@ class MongoStore {
 
     try {
       this.dbName = this.resolveDbName(uri);
-      this.client = new MongoClient(uri, {
+      const opts = {
         serverSelectionTimeoutMS: 12000,
         connectTimeoutMS: 12000
-      });
-      await this.client.connect();
+      };
+      this.client = new MongoClient(uri, opts);
+      try {
+        await this.client.connect();
+      } catch (firstErr) {
+        if (/querySrv/i.test(firstErr.message) && /^mongodb\+srv:\/\//i.test(uri)) {
+          try { await this.client.close(); } catch (e) {}
+          const dns = require('dns');
+          dns.setServers(['8.8.8.8', '1.1.1.1']);
+          this.client = new MongoClient(uri, opts);
+          await this.client.connect();
+        } else {
+          throw firstErr;
+        }
+      }
       this.db = this.client.db(this.dbName);
       await this.db.command({ ping: 1 });
       this.connected = true;
