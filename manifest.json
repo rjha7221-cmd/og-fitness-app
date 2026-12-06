@@ -1,8 +1,9 @@
 {
+  "id": "/",
   "name": "GymDesk - Smart Gym CRM & Management SaaS",
   "short_name": "GymDesk",
   "description": "GymDesk - All-in-One Gym CRM, Member Directory, QR Attendance, Auto WhatsApp Reminders & Profit Tracker",
-  "start_url": "/crm.html",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0f172a",
