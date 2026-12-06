@@ -39,7 +39,7 @@
 
       <div>
         <h2 class="text-xl font-extrabold text-slate-900">Seller SuperAdmin Login</h2>
-        <p class="text-xs text-slate-500 mt-1">Naye gyms ke ID/Password banane aur website account requests approve karne ke liye login karein.</p>
+        <p class="text-xs text-slate-500 mt-1">Sign in to generate gym owner credentials, review trial signups, and manage annual licenses.</p>
       </div>
 
       <form onsubmit="handleAdminLogin(event)" class="space-y-4">
@@ -104,8 +104,8 @@
           <i class="fa-solid fa-bell"></i>
         </div>
         <div>
-          <h4 class="text-sm font-extrabold text-slate-900" id="pending-leads-title">Nayi Account Requests Aayi Hain!</h4>
-          <p class="text-xs text-slate-600">Gym owners ne website se Trial/Yearly account ke liye request bheji hai. 1-click me unka ID &amp; Password banayein.</p>
+          <h4 class="text-sm font-extrabold text-slate-900" id="pending-leads-title">New Account Requests Pending!</h4>
+          <p class="text-xs text-slate-600">Gym owners have requested Trial/Yearly accounts from your website. Generate their login credentials in 1 click.</p>
         </div>
       </div>
       <button onclick="switchAdminTab('leads')" class="btn-solar px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap shadow-sm">
@@ -184,7 +184,7 @@
       <div class="p-4 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h3 class="text-sm font-bold text-slate-900">Incoming Account Requests (From Landing Page)</h3>
-          <p class="text-xs text-slate-500">Jab koi owner website par account request bhejta hai to wo yahan show hoti hai. 1 click me unka ID &amp; Password banayein.</p>
+          <p class="text-xs text-slate-500">Requests submitted from your landing page appear here. Approve and generate credentials in 1 click.</p>
         </div>
       </div>
       <div class="overflow-x-auto">
@@ -208,7 +208,7 @@
     <div id="panel-settings" class="hidden bg-white rounded-2xl border border-slate-200 shadow-2xs p-6 max-w-2xl space-y-5">
       <div>
         <h3 class="text-base font-bold text-slate-900">SaaS Seller &amp; SuperAdmin Security Settings</h3>
-        <p class="text-xs text-slate-500">Apna Seller UPI, WhatsApp, aur SuperAdmin Username/Password yahan update karein.</p>
+        <p class="text-xs text-slate-500">Update your Seller UPI, WhatsApp number, Email, and SuperAdmin credentials below.</p>
       </div>
 
       <form onsubmit="saveSellerConfig(event)" class="space-y-4">
@@ -452,8 +452,8 @@
         if (resendInput) {
           resendInput.value = '';
           resendInput.placeholder = c.emailResetConfigured
-            ? 'Configured ✅ (Naya key dalne ke liye type karein)'
-            : 're_xxxxx (Optional: Email OTP bhejne ke liye)';
+            ? 'Configured ✅ (Type a new key to update)'
+            : 're_xxxxx (Optional: For Email OTP delivery)';
         }
 
         renderGymsTable();
@@ -478,7 +478,7 @@
       }
 
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Koi gym account nahi mila.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No gym accounts found.</td></tr>';
         return;
       }
 
@@ -555,7 +555,7 @@
       const tbody = document.getElementById('admin-leads-tbody');
       const leads = adminData.leads || [];
       if (leads.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">Abhi website se koi account request nahi aayi hai.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">No account requests received from the website yet.</td></tr>';
         return;
       }
 
@@ -654,14 +654,14 @@
 
       lastCredSummaryText =
         `🎉 *WELCOME TO GYMDESK CRM!*\n\n` +
-        `Namaste *${ownerName || 'Owner'}* Ji,\n` +
-        `Aapke *${gymName}* ka GymDesk CRM account activate ho gaya hai!\n\n` +
+        `Hello *${ownerName || 'Owner'}*,\n` +
+        `Your GymDesk CRM workspace for *${gymName}* is now active!\n\n` +
         `🔗 *CRM Login Link:* ${loginUrl}\n` +
         `📧 *Login Email:* ${email || username}\n` +
         `🔐 *Password:* ${password}\n` +
         `🔑 *License Key:* ${licenseKey}\n` +
         `📅 *Plan:* ${planType} (Valid till ${expiryDate})\n\n` +
-        `Link par click karke apna Email & Password daalein aur shuru karein! 💪`;
+        `Open the link above and sign in with your Email & Password to get started! 💪`;
 
       const cleanPhone = String(phone || '').replace(/\D/g, '');
       const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
@@ -748,7 +748,7 @@
 
     async function renewTenant(gymId) {
       const fee = adminData.config?.yearlyPrice || 4000;
-      if (!confirm(`Is gym ka plan +365 days (₹${fee}) ke liye renew karein?`)) return;
+      if (!confirm(`Renew this gym's plan for +365 days (₹${fee})?`)) return;
       await adminFetch('/api/admin/tenants/renew', {
         method: 'POST',
         body: JSON.stringify({ gymId, days: 365, amount: fee })
@@ -765,7 +765,7 @@
     }
 
     async function deleteTenant(gymId, name) {
-      if (!confirm(`Kya aap "${name}" ka poora data aur account permanently delete karna chahte hain?`)) return;
+      if (!confirm(`Are you sure you want to permanently delete "${name}" and all of its gym data?`)) return;
       await adminFetch('/api/admin/tenants/delete', {
         method: 'POST',
         body: JSON.stringify({ gymId })

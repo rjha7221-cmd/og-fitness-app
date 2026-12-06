@@ -436,7 +436,7 @@
                 </div>
               </div>
               <p class="text-xs text-slate-600 leading-relaxed">
-                Table par standee chipkayein. Member phone se scan karega to turant yahan live show hoga.
+                Place this QR standee on your counter. Members scan with their phone to check in live here.
               </p>
               <div class="pt-1 flex gap-2">
                 <button onclick="openStandeeModal()" class="flex-1 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition shadow-sm flex items-center justify-center gap-1.5">
@@ -468,7 +468,7 @@
               </div>
             </div>
 
-            <!-- Pending Dues / Udhaari Recovery Card -->
+            <!-- Pending Dues Recovery Card -->
             <div class="solar-card p-5 space-y-3 border-rose-200 bg-rose-50/20">
               <div class="flex items-center justify-between pb-2 border-b border-rose-100">
                 <div class="flex items-center gap-2">
@@ -477,7 +477,7 @@
                   </div>
                   <div>
                     <h4 class="text-xs font-bold text-slate-900">Pending Fee Dues</h4>
-                    <p class="text-[10px] text-slate-500">Udhaari recovery tracker</p>
+                    <p class="text-[10px] text-slate-500">Outstanding fee recovery tracker</p>
                   </div>
                 </div>
                 <span id="dashboard-dues-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 font-mono">₹0 Due</span>
@@ -612,9 +612,9 @@
                     <option value="all">📅 All Join Dates (All Time)</option>
                     <option value="today">📅 Joined Today (Aaj)</option>
                     <option value="this_week">📅 Joined This Week (Iss Hafte)</option>
-                    <option value="this_month">📅 Joined This Month (Iss Mahine)</option>
-                    <option value="last_month">📅 Joined Last Month (Pichle Mahine)</option>
-                    <option value="this_year">📅 Joined This Year (Iss Saal)</option>
+                    <option value="this_month">📅 Joined This Month</option>
+                    <option value="last_month">📅 Joined Last Month</option>
+                    <option value="this_year">📅 Joined This Year</option>
                     <option value="custom">📅 Custom Date...</option>
                   </select>
                 </div>
@@ -793,7 +793,7 @@
               <i class="fa-brands fa-whatsapp text-sm"></i> WhatsApp Auto Reminder Template:
             </span>
             <p class="font-mono text-[11px] text-slate-600 bg-white p-2.5 rounded-lg border border-emerald-100 mt-1">
-              "Namaste [Member Name] Ji! 💪 [Gym Name] se reminder: Aapki gym membership 2 din me ([Expiry Date]) ko expire ho rahi hai. Kripya reception par renew karwayein. - GymDesk CRM"
+              "Hello [Member Name]! 💪 Friendly reminder from [Gym Name]: Your gym membership is expiring in 2 days ([Expiry Date]). Please renew at the reception desk. - GymDesk CRM"
             </p>
           </div>
 
@@ -818,7 +818,7 @@
                 Daily Operations & Business Audit
               </span>
               <h3 class="text-xl font-bold text-slate-900 mt-0.5">Daily Gym Operations Report</h3>
-              <p class="text-xs text-slate-500">Tareekh select karein; us din ke New Admissions, Attendance Punches, Expiries aur Revenue dekhein.</p>
+              <p class="text-xs text-slate-500">Select a date to view New Admissions, Attendance Punches, Expiries, and Daily Revenue.</p>
             </div>
 
             <!-- Export Buttons -->
@@ -987,7 +987,7 @@
                 Fitness Coaching Tools
               </span>
               <h3 class="text-xl font-bold text-slate-900 mt-0.5">1-Click Diet & Workout Plan Generator</h3>
-              <p class="text-xs text-slate-500">Member select karein, pre-built high protein plan ya workout routine chunein aur 1-click WhatsApp ya Print karein.</p>
+              <p class="text-xs text-slate-500">Select a member, pick a high-protein diet or workout routine, and send via WhatsApp or Print in 1 click.</p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
@@ -1051,7 +1051,7 @@
                 Financial Accounting & Net Profit
               </span>
               <h3 class="text-xl font-bold text-slate-900 mt-0.5">Gym Expenses & Net Profit Tracker</h3>
-              <p class="text-xs text-slate-500">Rent, bijli, trainer salary aur equipment kharcha track karein; real Net Profit (Munafa) calculate karein.</p>
+              <p class="text-xs text-slate-500">Track rent, electricity, trainer salaries, and equipment costs; calculate real Net Profit automatically.</p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
@@ -1087,7 +1087,7 @@
             <form onsubmit="handleQuickExpenseSubmit(event)" class="flex items-center gap-2">
               <div class="relative flex-1">
                 <i class="fa-solid fa-pen-fancy absolute left-3.5 top-3 text-slate-400 text-xs"></i>
-                <input type="text" id="quick-expense-input" placeholder='Yahan likhein: jaise "Electricity bill 3500 cash" ya "Trainer salary 15000 UPI"...' class="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl pl-9 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none transition font-medium shadow-2xs">
+                <input type="text" id="quick-expense-input" placeholder='Type here: e.g. "Electricity bill 3500 cash" or "Trainer salary 15000 UPI"...' class="w-full bg-white border border-slate-200 focus:border-orange-500 rounded-xl pl-9 pr-10 py-2.5 text-xs sm:text-sm text-slate-900 focus:outline-none transition font-medium shadow-2xs">
                 <button type="button" onclick="toggleExpenseVoiceInput()" id="btn-expense-voice" title="Bol kar likhein (Voice Mic Input)" class="absolute right-2.5 top-2 w-7 h-7 rounded-lg bg-slate-100 hover:bg-orange-100 text-slate-600 hover:text-orange-600 flex items-center justify-center transition">
                   <i class="fa-solid fa-microphone text-xs"></i>
                 </button>
@@ -1111,9 +1111,9 @@
                 <i class="fa-regular fa-calendar text-orange-600"></i> Period:
               </label>
               <select id="expenses-month-filter" onchange="renderExpensesView()" class="bg-white border border-slate-200 focus:border-orange-500 rounded-xl px-3 py-1.5 text-xs text-slate-900 font-medium focus:outline-none transition">
-                <option value="all">All Time (Sabhi Mahine)</option>
-                <option value="current_month" selected>This Month (Iss Mahine)</option>
-                <option value="last_month">Last Month (Pichle Mahine)</option>
+                <option value="all">All Time</option>
+                <option value="current_month" selected>This Month</option>
+                <option value="last_month">Last Month</option>
               </select>
             </div>
             <div id="expenses-summary-label" class="text-xs text-slate-500 font-medium"></div>
@@ -1207,7 +1207,7 @@
                 Admission Pipeline &amp; Follow-Ups
               </span>
               <h3 class="text-xl font-bold text-slate-900 mt-0.5">Walk-In Visitor Enquiries</h3>
-              <p class="text-xs text-slate-500">Jo log gym dekhne ya fees puchne aate hain unka record rakhein, WhatsApp offer bhejein aur 1-click me Member banayein.</p>
+              <p class="text-xs text-slate-500">Record gym visitors and fee inquiries, send WhatsApp offers, and convert leads into members in 1 click.</p>
             </div>
             <button onclick="openAddEnquiryModal()" class="btn-solar px-4 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm">
               <i class="fa-solid fa-plus"></i>
@@ -1257,7 +1257,7 @@
                 Admin Configuration
               </span>
               <h3 class="text-xl font-bold text-slate-900 mt-0.5">Gym Profile & System Settings</h3>
-              <p class="text-xs text-slate-500">Apni profile photo, gym branding details, batch timings aur membership pricing manage karein.</p>
+              <p class="text-xs text-slate-500">Manage your profile photo, gym branding details, batch timings, and membership pricing plans.</p>
             </div>
 
             <button onclick="saveGymSettings()" class="btn-solar px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-sm">
@@ -1282,7 +1282,7 @@
 
               <div class="space-y-2">
                 <div class="text-sm font-bold text-slate-900">Owner Profile Photo</div>
-                <p class="text-xs text-slate-500">Apni photo upload karein. Ye dashboard header, sidebar aur member passes me display hogi.</p>
+                <p class="text-xs text-slate-500">Upload your gym logo or profile photo. Displayed across the dashboard, sidebar, and member passes.</p>
                 
                 <div class="flex items-center gap-2 pt-1">
                   <label class="btn-solar px-3.5 py-1.5 rounded-xl font-semibold text-xs cursor-pointer flex items-center gap-1.5 shadow-sm">
@@ -1424,7 +1424,7 @@
                 <input type="checkbox" id="settings-wa-auto" checked class="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500">
                 <div>
                   <span class="text-xs font-bold text-slate-800 block">Roz Subah Automatic Reminders Bhejein</span>
-                  <span class="text-[11px] text-slate-500 block">Server apne aap har subah expiring/expired members ko background me WhatsApp bhej dega.</span>
+                  <span class="text-[11px] text-slate-500 block">Server automatically sends background WhatsApp alerts every morning to expiring/expired members.</span>
                 </div>
               </label>
 
@@ -1459,7 +1459,7 @@
             </div>
 
             <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200">
-              💡 <b>Free Gateway Setup:</b> <a href="https://ultramsg.com" target="_blank" class="text-emerald-600 font-bold underline">ultramsg.com</a> par free account banakar apna WhatsApp QR scan karein. Waha se apna <b>Instance ID</b> aur <b>Token</b> copy karke yahan paste karein aur Save Settings dabayein.
+              💡 <b>Free Gateway Setup:</b> Create a free account at <a href="https://ultramsg.com" target="_blank" class="text-emerald-600 font-bold underline">ultramsg.com</a> and scan your WhatsApp QR. Copy your <b>Instance ID</b> and <b>Token</b>, paste them above, and click Save Settings.
             </p>
 
             <!-- Test Message Section -->
@@ -1550,7 +1550,7 @@
           Reception Desk Display
         </span>
         <h3 class="text-xl font-bold text-slate-900">Table Standee QR Code</h3>
-        <p class="text-xs text-slate-500 mt-0.5">Isko print karke counter par chipkayein. Member phone se scan karega to direct attendance lagegi.</p>
+        <p class="text-xs text-slate-500 mt-0.5">Print and place this QR standee at your counter. Members scan with their phone for instant check-in.</p>
       </div>
 
       <!-- Printable Standee -->
@@ -1735,7 +1735,7 @@
 
       <div class="grid grid-cols-2 gap-3 pt-2">
         <button onclick="closeDeleteMemberModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-          Nahi, Cancel
+          No, Cancel
         </button>
         <button onclick="executeDeleteMember()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-sm">
           <i class="fa-solid fa-trash-can"></i>
@@ -1755,7 +1755,7 @@
       <div>
         <span class="text-[10px] font-bold uppercase tracking-wider text-orange-600">Official Invoice</span>
         <h3 class="text-lg font-bold text-slate-900">Gym Fee Receipt & Bill</h3>
-        <p class="text-xs text-slate-500">1-click WhatsApp receipt bhejein ya counter slip print karein.</p>
+        <p class="text-xs text-slate-500">Send a 1-click WhatsApp fee receipt or print a counter slip.</p>
       </div>
 
       <!-- Printable Fee Receipt Canvas -->
@@ -1854,7 +1854,7 @@
       <div>
         <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600">Kharcha Entry</span>
         <h3 class="text-lg font-bold text-slate-900">Record Gym Expense</h3>
-        <p class="text-xs text-slate-500">Gym ka naya kharcha add karein taaki net profit auto-calculate ho sake.</p>
+        <p class="text-xs text-slate-500">Add a new gym expense so real Net Profit is calculated accurately.</p>
       </div>
 
       <form id="add-expense-form" onsubmit="handleExpenseFormSubmit(event)" class="space-y-4">
@@ -1930,7 +1930,7 @@
           <span class="text-[11px] text-slate-400 font-mono">CSV, Excel & PDF Statements</span>
         </div>
         <h3 class="text-xl font-bold text-slate-900 mt-1">Bulk Gym Expenses Import</h3>
-        <p class="text-xs text-slate-500">Apne bank statement, PDF bill ya Excel CSV file ko upload karein ya text paste karein.</p>
+        <p class="text-xs text-slate-500">Upload a bank statement, PDF bill, or Excel CSV file, or paste transaction text directly.</p>
       </div>
 
       <!-- Mode Tabs: File Upload vs Text Paste -->
@@ -1960,7 +1960,7 @@
             <div class="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center text-xl mx-auto mb-2 shadow-2xs">
               <i class="fa-solid fa-file-arrow-up"></i>
             </div>
-            <h4 class="text-sm font-bold text-slate-800">CSV ya PDF file yahan drag & drop karein</h4>
+            <h4 class="text-sm font-bold text-slate-800">Drag &amp; drop CSV or PDF file here</h4>
             <p class="text-xs text-slate-500 mt-1">Supports: <b>.csv</b> (Excel/Google Sheets) aur <b>.pdf</b> (Bank Statements / Receipts)</p>
             
             <div class="pt-3">
@@ -1978,7 +1978,7 @@
         <div id="import-panel-paste" class="space-y-3 hidden">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">
-              Bank Statement ya Bill ka text yahan paste karein:
+              Paste bank statement or bill text below:
             </label>
             <textarea id="import-paste-text" rows="5" placeholder="Date, Title, Amount, Mode...&#10;Jaise:&#10;2026-11-20, Bijli Bill, Electricity, 3500, UPI&#10;2026-11-21, Gym Rent, Rent, 25000, Bank Transfer" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl p-3 text-xs font-mono text-slate-800 focus:outline-none transition"></textarea>
           </div>
@@ -2054,8 +2054,8 @@
       </div>
 
       <div>
-        <h2 class="text-xl font-extrabold text-slate-900">Apne Gym Account Me Login Karein</h2>
-        <p class="text-xs text-slate-500 mt-1">Apna Registered Email Address aur Password daalein.</p>
+        <h2 class="text-xl font-extrabold text-slate-900">Sign In to Your Gym Account</h2>
+        <p class="text-xs text-slate-500 mt-1">Enter your registered Email Address and Password to continue.</p>
       </div>
 
       <form id="gym-login-form" onsubmit="handleGymLoginSubmit(event)" class="space-y-4">
@@ -2119,7 +2119,7 @@
           Subscription Expired
         </span>
         <h2 id="lock-gym-name" class="text-xl font-extrabold text-slate-900">Your GymDesk License Expired</h2>
-        <p id="lock-reason-text" class="text-xs text-slate-500">Aapka 1-Year GymDesk subscription khatam ho chuka hai. Apna members data aur WhatsApp alerts wapas chalu karne ke liye plan renew karein.</p>
+        <p id="lock-reason-text" class="text-xs text-slate-500">Your GymDesk subscription has expired. Renew your plan to unlock member data and automated WhatsApp alerts.</p>
       </div>
 
       <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-left text-xs space-y-2">
@@ -2363,7 +2363,7 @@
       </div>
       <div>
         <h3 class="text-base font-bold text-slate-900">Owner Privacy PIN</h3>
-        <p class="text-xs text-slate-500 mt-1">Expenses, Net Profit &amp; Settings dekhne ke liye Owner PIN daalein.</p>
+        <p class="text-xs text-slate-500 mt-1">Enter Owner PIN to access Expenses, Net Profit &amp; Settings.</p>
       </div>
       <form onsubmit="submitPrivacyPinUnlock(event)" class="space-y-3">
         <input type="password" id="privacy-pin-input" required placeholder="Enter PIN" class="w-full text-center bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3 py-2.5 text-sm font-mono font-bold tracking-widest">

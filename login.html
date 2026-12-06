@@ -70,8 +70,8 @@
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold uppercase tracking-wider">
             <i class="fa-solid fa-envelope text-[9px]"></i> Email &amp; Password Login
           </span>
-          <h1 class="text-xl font-extrabold text-slate-900 mt-2">Apne Gym CRM Me Login Karein</h1>
-          <p class="text-xs text-slate-500 mt-1">Apna registered Email Address aur Password daal kar workspace kholein.</p>
+          <h1 class="text-xl font-extrabold text-slate-900 mt-2">Sign In to Your Gym CRM</h1>
+          <p class="text-xs text-slate-500 mt-1">Enter your registered Email Address and Password to open your workspace.</p>
         </div>
 
         <form id="crm-login-form" onsubmit="handleUnifiedCrmLogin(event)" class="space-y-4">
@@ -105,7 +105,7 @@
         </form>
 
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
-          <div class="text-xs font-semibold text-slate-700">Naya Gym Account Khud Banayein?</div>
+          <div class="text-xs font-semibold text-slate-700">New to GymDesk?</div>
           <button type="button" onclick="switchLoginMode('trial')" class="inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-orange-600 hover:text-orange-700 transition">
             <span>Start 7-Day Free Trial (Email + Password)</span>
             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -119,8 +119,8 @@
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
             <i class="fa-solid fa-bolt text-[9px]"></i> Instant 7-Day Free Trial
           </span>
-          <h1 class="text-xl font-extrabold text-slate-900 mt-2">Apna Free Trial Account Banayein</h1>
-          <p class="text-xs text-slate-500 mt-1">Email aur Password set karke 30 seconds me apna CRM shuru karein (7 din baad auto-expire hoga).</p>
+          <h1 class="text-xl font-extrabold text-slate-900 mt-2">Create Your Free Trial Account</h1>
+          <p class="text-xs text-slate-500 mt-1">Set up your workspace with Email &amp; Password in 30 seconds (auto-expires after 7 days).</p>
         </div>
 
         <form id="trial-signup-form" onsubmit="handleUnifiedTrialSignup(event)" class="space-y-3">
@@ -139,7 +139,7 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address * <span class="text-[10px] font-normal text-slate-400">(Login &amp; Password Reset ke liye)</span></label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address * <span class="text-[10px] font-normal text-slate-400">(Used for Login &amp; Password Reset)</span></label>
             <input type="email" id="trial-email" required placeholder="owner@yourgym.com" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none">
           </div>
           <div>
@@ -163,7 +163,7 @@
             <i class="fa-solid fa-crown text-[9px]"></i> Software Owner Control Room
           </span>
           <h1 class="text-xl font-extrabold text-slate-900 mt-2">Seller SuperAdmin Login</h1>
-          <p class="text-xs text-slate-500 mt-1">Apne Admin Email aur Password se SuperAdmin Panel me login karein.</p>
+          <p class="text-xs text-slate-500 mt-1">Sign in with your SuperAdmin Email and Password to open the control room.</p>
         </div>
 
         <form id="superadmin-login-form" onsubmit="handleUnifiedAdminLogin(event)" class="space-y-4">
@@ -208,8 +208,8 @@
         </div>
 
         <div>
-          <h1 class="text-xl font-extrabold text-slate-900">Apna Password Reset Karein</h1>
-          <p class="text-xs text-slate-500 mt-1">Apna registered Email verify karke naya password set karein.</p>
+          <h1 class="text-xl font-extrabold text-slate-900">Reset Your Password</h1>
+          <p class="text-xs text-slate-500 mt-1">Verify your registered Email Address to set a new password.</p>
         </div>
 
         <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
@@ -355,7 +355,7 @@
         fpMethod = data.method || 'identity_verify';
         document.getElementById('fp-step1-form')?.classList.add('hidden');
         document.getElementById('fp-step2-form')?.classList.remove('hidden');
-        document.getElementById('fp-step2-info').textContent = data.message || 'Verification detail aur naya password daalein.';
+        document.getElementById('fp-step2-info').textContent = data.message || 'Enter your verification details and new password.';
 
         const otpWrap = document.getElementById('fp-otp-wrap');
         const proofWrap = document.getElementById('fp-proof-wrap');
@@ -373,11 +373,11 @@
           document.getElementById('fp-otp')?.removeAttribute('required');
           proofInput?.setAttribute('required', 'required');
           if (fpRole === 'admin') {
-            proofLabel.textContent = 'SuperAdmin Recovery PIN (ya Seller Phone) *';
-            proofInput.placeholder = 'Recovery PIN ya Mobile';
+            proofLabel.textContent = 'SuperAdmin Recovery PIN (or Seller Phone) *';
+            proofInput.placeholder = 'Enter Recovery PIN or Mobile';
           } else {
-            proofLabel.textContent = 'Registered Mobile Number (ya License Key) *';
-            proofInput.placeholder = 'e.g. 9876543210 ya GD-XXXX-YYYY';
+            proofLabel.textContent = 'Registered Mobile Number (or License Key) *';
+            proofInput.placeholder = 'e.g. 9876543210 or GD-XXXX-YYYY';
           }
         }
       } catch (err) {

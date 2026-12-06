@@ -109,7 +109,7 @@
     <div id="punch-input-card" class="solar-card rounded-3xl p-6 sm:p-8 space-y-5 relative overflow-hidden">
       <div class="text-center space-y-1">
         <h2 class="text-xl font-bold text-slate-900">Daily Workout Punch</h2>
-        <p class="text-xs text-slate-500">Apna Registered Naam search karein aur attendance lagayein.</p>
+        <p class="text-xs text-slate-500">Search your registered name below to mark your attendance.</p>
       </div>
 
       <!-- PWA Install Prompt Banner -->
@@ -151,12 +151,12 @@
         <!-- Name Search & Dropdown Input -->
         <div id="name-search-group" class="relative">
           <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-            <span>Member Ka Naam (Full Name)</span>
+            <span>Member Name (Full Name)</span>
             <span class="text-[10px] text-orange-600 font-medium">Type to search...</span>
           </label>
           <div class="relative">
             <i class="fa-solid fa-user absolute left-4 top-4 text-orange-600 text-base"></i>
-            <input type="text" id="member-name-input" autocomplete="off" placeholder="Apna naam likhein (e.g. Rahul, Priya)..." class="w-full bg-slate-50 border border-slate-300 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20 rounded-2xl pl-12 pr-4 py-3.5 text-base sm:text-lg text-slate-900 tracking-wide focus:outline-none transition">
+            <input type="text" id="member-name-input" autocomplete="off" placeholder="Enter your name (e.g. Rahul, Priya)..." class="w-full bg-slate-50 border border-slate-300 focus:border-orange-500 focus:bg-white focus:ring-2 focus:ring-orange-500/20 rounded-2xl pl-12 pr-4 py-3.5 text-base sm:text-lg text-slate-900 tracking-wide focus:outline-none transition">
           </div>
 
           <!-- Dynamic Member Dropdown List -->
@@ -212,7 +212,7 @@
       <div id="success-expiry-alert" style="display: none;" class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-semibold text-left flex items-start gap-2.5">
         <i class="fa-solid fa-triangle-exclamation text-base flex-shrink-0 mt-0.5 text-amber-600"></i>
         <div>
-          <span>Reminder: Aapki membership <b>2 din me expire</b> ho rahi hai. Kripya reception desk par renew karwayein!</span>
+          <span>Reminder: Your membership is expiring in <b>2 days</b>. Please renew at the reception desk!</span>
         </div>
       </div>
 
@@ -342,8 +342,8 @@
         if (matches.length === 0) {
           dropdownList.innerHTML = `
             <div class="p-3.5 text-xs text-slate-400 text-center">
-              Koi member iss naam se nahi mila.<br>
-              <span class="text-[10px] text-orange-600">Reception desk par apna registration check karein.</span>
+              No member found with this name.<br>
+              <span class="text-[10px] text-orange-600">Please verify your registration at the reception desk.</span>
             </div>`;
           dropdownList.style.display = 'block';
           return;
@@ -435,7 +435,7 @@
       }
 
       if (!member) {
-        alert('Kripya list se apna naam select karein.');
+        alert('Please select your name from the list.');
         if (nameInput) nameInput.focus();
         return;
       }
