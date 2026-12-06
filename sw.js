@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymdesk-v9';
+const CACHE_NAME = 'gymdesk-v10';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -6,6 +6,9 @@ const STATIC_ASSETS = [
   '/crm.html',
   '/admin.html',
   '/punch.html',
+  '/assets/icon-192.png',
+  '/assets/icon-512.png',
+  '/assets/apple-touch-icon.png',
   '/assets/hero-3d-gym.jpg',
   '/assets/mobile-whatsapp-3d.jpg',
   '/assets/qr-standee-photo.jpg',

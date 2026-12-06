@@ -8,7 +8,10 @@
 
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
-  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GymDesk">
   <meta name="theme-color" content="#FD630A">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -215,7 +218,11 @@
         <a href="#faq" class="hover:text-orange-600 transition">FAQ</a>
       </nav>
 
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2">
+        <button type="button" id="pwa-mobile-install-btn" onclick="triggerMobileAppInstall()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition" title="Add GymDesk Icon to Home Screen">
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span class="hidden sm:inline">Install App</span>
+        </button>
         <a href="/login.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
           <i class="fa-solid fa-right-to-bracket text-orange-600"></i>
           <span>Login</span>
@@ -1248,6 +1255,33 @@
       }
 
       setTimeout(dismissIntroSplash, 2100);
+    }
+
+    let deferredMobileInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredMobileInstallPrompt = e;
+    });
+
+    async function triggerMobileAppInstall() {
+      if (deferredMobileInstallPrompt) {
+        deferredMobileInstallPrompt.prompt();
+        await deferredMobileInstallPrompt.userChoice;
+        deferredMobileInstallPrompt = null;
+        return;
+      }
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (isIos) {
+        alert('To add GymDesk icon on iPhone/iPad:\n1. Tap the Share button (↑) at the bottom of Safari\n2. Scroll down and tap "Add to Home Screen"');
+      } else {
+        alert('To add GymDesk App icon on Android:\n1. Tap Chrome Menu (⋮) in the top-right corner\n2. Tap "Add to Home screen" or "Install app"');
+      }
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
     }
 
     document.addEventListener('DOMContentLoaded', () => {
