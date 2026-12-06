@@ -213,7 +213,7 @@ function getNowMinutesIST() {
 // ==========================================
 // Multi-Tenant SaaS Storage Configuration
 // ==========================================
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, 'data');
 const SAAS_DIR = path.join(DATA_DIR, 'saas');
 const TENANTS_DATA_DIR = path.join(DATA_DIR, 'tenants');
 
@@ -1547,6 +1547,10 @@ const server = http.createServer(async (req, res) => {
         expiredOrSuspended,
         totalRevenue,
         newLeadsCount
+      },
+      storageInfo: {
+        dataDir: DATA_DIR,
+        isPersistentEnv: !!process.env.DATA_DIR
       }
     });
   }
@@ -1758,6 +1762,64 @@ const server = http.createServer(async (req, res) => {
       const { superAdminPasswordHash, jwtSecret, resendApiKey, ...safeConfig } = updated;
       safeConfig.emailResetConfigured = !!(process.env.RESEND_API_KEY || resendApiKey);
       return sendJson(res, 200, { success: true, config: safeConfig });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Full SaaS Data Backup Export & Restore (SuperAdmin Only)
+  if (pathname === '/api/admin/backup' && req.method === 'GET') {
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    const cfg = getSaasConfig();
+    const tenants = getTenants();
+    const leads = getLeads();
+    const tenantWorkspaces = {};
+    tenants.forEach(t => {
+      tenantWorkspaces[t.gymId] = {
+        members: getStoredMembers(t.gymId),
+        attendance: getStoredAttendance(t.gymId),
+        expenses: getStoredExpenses(t.gymId),
+        payments: getStoredPayments(t.gymId),
+        enquiries: getStoredEnquiries(t.gymId),
+        settings: getStoredSettings(t.gymId)
+      };
+    });
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="gymdesk-backup-${getTodayStrIST()}.json"`
+    });
+    return res.end(JSON.stringify({
+      exportedAt: new Date().toISOString(),
+      dataDir: DATA_DIR,
+      saasConfig: cfg,
+      tenants,
+      leads,
+      tenantWorkspaces
+    }, null, 2));
+  }
+
+  if (pathname === '/api/admin/restore' && req.method === 'POST') {
+    if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
+    try {
+      const bundle = await readJsonBody(req);
+      if (!bundle || !Array.isArray(bundle.tenants) || typeof bundle.tenantWorkspaces !== 'object') {
+        return sendJson(res, 400, { success: false, error: 'Invalid backup JSON structure.' });
+      }
+      if (bundle.saasConfig && bundle.saasConfig.superAdminPasswordHash) {
+        saveSaasConfig(bundle.saasConfig);
+      }
+      saveTenants(bundle.tenants);
+      if (Array.isArray(bundle.leads)) saveLeads(bundle.leads);
+      Object.entries(bundle.tenantWorkspaces).forEach(([id, ws]) => {
+        if (!ws) return;
+        if (Array.isArray(ws.members)) saveStoredMembers(id, ws.members);
+        if (Array.isArray(ws.attendance)) saveStoredAttendance(id, ws.attendance);
+        if (Array.isArray(ws.expenses)) saveStoredExpenses(id, ws.expenses);
+        if (Array.isArray(ws.payments)) saveStoredPayments(id, ws.payments);
+        if (Array.isArray(ws.enquiries)) saveStoredEnquiries(id, ws.enquiries);
+        if (ws.settings && typeof ws.settings === 'object') saveStoredSettings(id, ws.settings);
+      });
+      return sendJson(res, 200, { success: true, restoredGyms: bundle.tenants.length });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }

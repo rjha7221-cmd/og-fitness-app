@@ -106,9 +106,95 @@
     .reveal-delay-1 { transition-delay: 0.08s; }
     .reveal-delay-2 { transition-delay: 0.16s; }
     .reveal-delay-3 { transition-delay: 0.24s; }
+
+    /* 3D Logo Intro Splash Animations */
+    #intro-3d-splash {
+      perspective: 1200px;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #intro-3d-splash.splash-exit {
+      opacity: 0;
+      transform: scale(1.12);
+      pointer-events: none;
+    }
+    @keyframes logo3dEnter {
+      0% {
+        opacity: 0;
+        transform: translateZ(-260px) rotateY(-140deg) rotateX(28deg) scale(0.5);
+      }
+      55% {
+        opacity: 1;
+        transform: translateZ(24px) rotateY(16deg) rotateX(-6deg) scale(1.06);
+      }
+      100% {
+        opacity: 1;
+        transform: translateZ(0px) rotateY(0deg) rotateX(0deg) scale(1);
+      }
+    }
+    @keyframes orbitSpin {
+      0% { transform: rotateZ(0deg) rotateX(62deg); }
+      100% { transform: rotateZ(360deg) rotateX(62deg); }
+    }
+    @keyframes orbitSpinReverse {
+      0% { transform: rotateZ(360deg) rotateY(58deg); }
+      100% { transform: rotateZ(0deg) rotateY(58deg); }
+    }
+    @keyframes barFill {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .intro-logo-3d {
+      transform-style: preserve-3d;
+      animation: logo3dEnter 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .intro-orbit-1 {
+      animation: orbitSpin 4s linear infinite;
+    }
+    .intro-orbit-2 {
+      animation: orbitSpinReverse 5.5s linear infinite;
+    }
+    .intro-progress-fill {
+      animation: barFill 1.85s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-orange-500 selection:text-white">
+
+  <!-- 3D Animated Brand Logo Splash Intro (Opens first, then reveals Landing Page) -->
+  <div id="intro-3d-splash" class="fixed inset-0 z-[9999] bg-slate-950 flex flex-col items-center justify-center p-6 overflow-hidden">
+    <canvas id="intro-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+    <div class="absolute w-[420px] h-[420px] bg-orange-500/20 rounded-full blur-3xl pointer-events-none"></div>
+
+    <button type="button" onclick="dismissIntroSplash()" class="absolute top-5 right-5 z-20 px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-slate-300 text-xs font-bold backdrop-blur-md transition">
+      Skip Intro &rarr;
+    </button>
+
+    <div class="relative z-10 flex flex-col items-center text-center space-y-6">
+      <div class="relative w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center" style="perspective: 900px;">
+        <!-- 3D Orbital Neon Rings -->
+        <div class="intro-orbit-1 absolute inset-0 rounded-full border-2 border-orange-500/50 shadow-[0_0_25px_rgba(253,99,10,0.4)]"></div>
+        <div class="intro-orbit-2 absolute inset-3 rounded-full border border-amber-300/40"></div>
+
+        <!-- 3D Logo Shield Stage -->
+        <div class="intro-logo-3d relative w-28 h-28 sm:w-32 sm:h-32 rounded-3xl flex items-center justify-center drop-shadow-[0_20px_45px_rgba(253,99,10,0.65)]">
+          <img src="icon.svg" alt="GymDesk 3D Emblem" class="w-full h-full object-contain">
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-3xl sm:text-5xl font-black tracking-tight text-white">
+          GYM<span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-300 to-orange-500">DESK</span>
+        </div>
+        <div class="text-[11px] sm:text-xs font-bold uppercase tracking-[0.28em] text-slate-400">
+          3D Smart Gym Operating System
+        </div>
+      </div>
+
+      <div class="w-48 h-1.5 rounded-full bg-slate-800 overflow-hidden border border-white/10">
+        <div class="intro-progress-fill h-full bg-gradient-to-r from-orange-500 via-amber-400 to-orange-600 rounded-full"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Sticky Navbar -->
   <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200/80">
@@ -1104,7 +1190,68 @@
       }
     }
 
+    let introDismissed = false;
+    function dismissIntroSplash() {
+      if (introDismissed) return;
+      introDismissed = true;
+      const splash = document.getElementById('intro-3d-splash');
+      if (!splash) return;
+      splash.classList.add('splash-exit');
+      setTimeout(() => {
+        splash.style.display = 'none';
+      }, 650);
+    }
+
+    function init3DLogoSplash() {
+      const splash = document.getElementById('intro-3d-splash');
+      const canvas = document.getElementById('intro-3d-canvas');
+      if (!splash) return;
+
+      if (canvas && window.THREE) {
+        try {
+          const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          renderer.setSize(window.innerWidth, window.innerHeight, false);
+
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+          camera.position.z = 8;
+
+          const icoGeo = new THREE.IcosahedronGeometry(2.8, 1);
+          const icoMat = new THREE.MeshBasicMaterial({ color: 0xf97316, wireframe: true, transparent: true, opacity: 0.22 });
+          const icoMesh = new THREE.Mesh(icoGeo, icoMat);
+          scene.add(icoMesh);
+
+          const starsCount = 140;
+          const starPos = new Float32Array(starsCount * 3);
+          for (let i = 0; i < starsCount; i++) {
+            starPos[i * 3] = (Math.random() - 0.5) * 20;
+            starPos[i * 3 + 1] = (Math.random() - 0.5) * 14;
+            starPos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+          }
+          const sGeo = new THREE.BufferGeometry();
+          sGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+          const sMat = new THREE.PointsMaterial({ color: 0xfdba74, size: 0.08, transparent: true, opacity: 0.75 });
+          const starField = new THREE.Points(sGeo, sMat);
+          scene.add(starField);
+
+          function animateSplash() {
+            if (introDismissed) return;
+            requestAnimationFrame(animateSplash);
+            icoMesh.rotation.x += 0.009;
+            icoMesh.rotation.y += 0.014;
+            starField.rotation.z += 0.003;
+            renderer.render(scene, camera);
+          }
+          animateSplash();
+        } catch (e) {}
+      }
+
+      setTimeout(dismissIntroSplash, 2100);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      init3DLogoSplash();
       loadPublicSaasInfo();
       initHero3DScene();
       initHeroCardTilt();
