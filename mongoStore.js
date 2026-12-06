@@ -88,10 +88,12 @@ class MongoStore {
   async hydrateToLocalFiles({ saasConfigFile, saasTenantsFile, saasLeadsFile, saasResetTokensFile, tenantsDataDir }) {
     if (!this.connected || !this.db) return { hydrated: false };
 
-    const cfgDoc = await this.db.collection('saas_config').findOne({ _id: 'global' });
-    const tenantDocs = await this.db.collection('tenants').find({}).toArray();
+    const [cfgDoc, tenantDocs] = await Promise.all([
+      this.db.collection('saas_config').findOne({ _id: 'global' }),
+      this.db.collection('tenants').find({}).toArray()
+    ]);
 
-    // Brand-new empty MongoDB -> wait for bootstrapSaasDatabase() then seedAllFromLocalFiles()
+    // Brand-new empty MongoDB -> wait for bootstrapSaasDatabase() then pushAllLocalToMongo()
     if (!cfgDoc && tenantDocs.length === 0) {
       return { hydrated: false, emptyDb: true };
     }
@@ -104,19 +106,6 @@ class MongoStore {
     const tenants = tenantDocs.map(({ _id, ...t }) => t);
     fs.writeFileSync(saasTenantsFile, JSON.stringify(tenants, null, 2), 'utf8');
 
-    const leadDocs = await this.db.collection('leads').find({}).toArray();
-    leadDocs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-    fs.writeFileSync(saasLeadsFile, JSON.stringify(leadDocs.map(({ _id, ...l }) => l), null, 2), 'utf8');
-
-    const tokenDocs = await this.db.collection('reset_tokens').find({}).toArray();
-    fs.writeFileSync(saasResetTokensFile, JSON.stringify(tokenDocs.map(({ _id, ...tk }) => tk), null, 2), 'utf8');
-
-    // Hydrate tenant settings
-    const settingsDocs = await this.db.collection('tenant_settings').find({}).toArray();
-    const settingsByGym = new Map();
-    settingsDocs.forEach(({ _id, ...s }) => settingsByGym.set(s.gymId || String(_id), s));
-
-    // Hydrate tenant array collections grouped by gymId
     const arrayCollections = [
       { col: 'members', file: 'members.json' },
       { col: 'attendance', file: 'attendance.json' },
@@ -125,16 +114,29 @@ class MongoStore {
       { col: 'enquiries', file: 'enquiries.json' }
     ];
 
+    const [leadDocs, tokenDocs, settingsDocs, ...arrayResults] = await Promise.all([
+      this.db.collection('leads').find({}).toArray(),
+      this.db.collection('reset_tokens').find({}).toArray(),
+      this.db.collection('tenant_settings').find({}).toArray(),
+      ...arrayCollections.map(ac => this.db.collection(ac.col).find({}).sort({ _order: 1 }).toArray())
+    ]);
+
+    leadDocs.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    fs.writeFileSync(saasLeadsFile, JSON.stringify(leadDocs.map(({ _id, ...l }) => l), null, 2), 'utf8');
+    fs.writeFileSync(saasResetTokensFile, JSON.stringify(tokenDocs.map(({ _id, ...tk }) => tk), null, 2), 'utf8');
+
+    const settingsByGym = new Map();
+    settingsDocs.forEach(({ _id, ...s }) => settingsByGym.set(s.gymId || String(_id), s));
+
     const grouped = {};
-    for (const ac of arrayCollections) {
+    arrayCollections.forEach((ac, i) => {
       grouped[ac.col] = new Map();
-      const docs = await this.db.collection(ac.col).find({}).sort({ _order: 1 }).toArray();
-      docs.forEach(({ _id, gymId, _order, ...item }) => {
+      arrayResults[i].forEach(({ _id, gymId, _order, ...item }) => {
         if (!gymId) return;
         if (!grouped[ac.col].has(gymId)) grouped[ac.col].set(gymId, []);
         grouped[ac.col].get(gymId).push(item);
       });
-    }
+    });
 
     tenants.forEach(t => {
       const gDir = path.join(tenantsDataDir, t.gymId);
@@ -160,18 +162,21 @@ class MongoStore {
   // Push local bootstrapped JSON data into brand-new MongoDB cluster
   async pushAllLocalToMongo({ config, tenants, leads, getTenantFilesFn }) {
     if (!this.connected || !this.db) return;
-    await this.syncSaasConfig(config);
-    await this.syncTenants(tenants);
-    await this.syncLeads(leads);
+    const tasks = [
+      this.syncSaasConfig(config),
+      this.syncTenants(tenants),
+      this.syncLeads(leads)
+    ];
     for (const t of tenants) {
       const ws = getTenantFilesFn(t.gymId);
-      if (ws.settings) await this.syncTenantSettings(t.gymId, ws.settings);
-      if (ws.members) await this.syncTenantArray('members', t.gymId, ws.members);
-      if (ws.attendance) await this.syncTenantArray('attendance', t.gymId, ws.attendance);
-      if (ws.expenses) await this.syncTenantArray('expenses', t.gymId, ws.expenses);
-      if (ws.payments) await this.syncTenantArray('payments', t.gymId, ws.payments);
-      if (ws.enquiries) await this.syncTenantArray('enquiries', t.gymId, ws.enquiries);
+      if (ws.settings) tasks.push(this.syncTenantSettings(t.gymId, ws.settings));
+      if (ws.members) tasks.push(this.syncTenantArray('members', t.gymId, ws.members));
+      if (ws.attendance) tasks.push(this.syncTenantArray('attendance', t.gymId, ws.attendance));
+      if (ws.expenses) tasks.push(this.syncTenantArray('expenses', t.gymId, ws.expenses));
+      if (ws.payments) tasks.push(this.syncTenantArray('payments', t.gymId, ws.payments));
+      if (ws.enquiries) tasks.push(this.syncTenantArray('enquiries', t.gymId, ws.enquiries));
     }
+    await Promise.all(tasks);
     console.log(` 🚀 Seeded initial ${tenants.length} gym workspaces into MongoDB "${this.dbName}".`);
   }
 
