@@ -480,12 +480,22 @@
         if (data.storageInfo) {
           const dirEl = document.getElementById('storage-data-dir');
           const modeEl = document.getElementById('storage-mode-badge');
-          if (dirEl) dirEl.textContent = data.storageInfo.dataDir || './data';
+          if (dirEl) {
+            dirEl.textContent = data.storageInfo.isMongoConnected
+              ? `MongoDB (${data.storageInfo.mongoDbName || 'gymdesk'}) + Local Cache`
+              : (data.storageInfo.dataDir || './data');
+          }
           if (modeEl) {
-            modeEl.textContent = data.storageInfo.isPersistentEnv ? 'Custom Persistent Disk' : 'Local Container Disk';
-            modeEl.className = data.storageInfo.isPersistentEnv
-              ? 'ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700'
-              : 'ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+            if (data.storageInfo.isMongoConnected) {
+              modeEl.textContent = 'MongoDB Cloud Connected ✅';
+              modeEl.className = 'ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
+            } else if (data.storageInfo.isPersistentEnv) {
+              modeEl.textContent = 'Custom Persistent Disk';
+              modeEl.className = 'ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700';
+            } else {
+              modeEl.textContent = 'Local JSON Fallback';
+              modeEl.className = 'ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800';
+            }
           }
         }
 

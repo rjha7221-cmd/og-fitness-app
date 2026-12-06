@@ -7,10 +7,20 @@
     "start": "node server.js",
     "share": "ssh -o StrictHostKeyChecking=no -R 80:127.0.0.1:3000 serveo.net"
   },
-  "keywords": ["gym", "crm", "saas", "fitness", "attendance", "gymdesk"],
+  "keywords": [
+    "gym",
+    "crm",
+    "saas",
+    "fitness",
+    "attendance",
+    "gymdesk"
+  ],
   "engines": {
     "node": ">=18.0.0"
   },
   "author": "GymDesk",
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "mongodb": "^7.10.0"
+  }
 }

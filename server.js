@@ -5,6 +5,30 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 
+// Lightweight .env loader (for local MONGODB_URI / RESEND_API_KEY without extra packages)
+(() => {
+  try {
+    const envPath = path.join(__dirname, '.env');
+    if (fs.existsSync(envPath)) {
+      fs.readFileSync(envPath, 'utf8').split(/\r?\n/).forEach(line => {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) return;
+        const eq = trimmed.indexOf('=');
+        if (eq > 0) {
+          const k = trimmed.slice(0, eq).trim();
+          let v = trimmed.slice(eq + 1).trim();
+          if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+            v = v.slice(1, -1);
+          }
+          if (process.env[k] === undefined) process.env[k] = v;
+        }
+      });
+    }
+  } catch (e) {}
+})();
+
+const mongoStore = require('./mongoStore');
+
 const PORT = process.env.PORT || 3000;
 
 function getLocalIpAddress() {
@@ -261,6 +285,7 @@ function getSaasConfig() {
 
 function saveSaasConfig(cfg) {
   fs.writeFileSync(SAAS_CONFIG_FILE, JSON.stringify(cfg, null, 2), 'utf8');
+  mongoStore.enqueue('saas_config', () => mongoStore.syncSaasConfig(cfg));
 }
 
 function getPublicSellerInfo() {
@@ -285,6 +310,7 @@ function getTenants() {
 
 function saveTenants(tenants) {
   fs.writeFileSync(SAAS_TENANTS_FILE, JSON.stringify(tenants, null, 2), 'utf8');
+  mongoStore.enqueue('tenants', () => mongoStore.syncTenants(tenants));
 }
 
 function getLeads() {
@@ -296,6 +322,7 @@ function getLeads() {
 
 function saveLeads(leads) {
   fs.writeFileSync(SAAS_LEADS_FILE, JSON.stringify(leads, null, 2), 'utf8');
+  mongoStore.enqueue('leads', () => mongoStore.syncLeads(leads));
 }
 
 function sanitizeGymId(rawId) {
@@ -605,8 +632,6 @@ function bootstrapSaasDatabase() {
   }
 }
 
-bootstrapSaasDatabase();
-
 function resolveTenantId(req, parsedUrl) {
   const headerGym = req.headers['x-gym-id'];
   const queryGym = parsedUrl.searchParams.get('gym');
@@ -662,6 +687,7 @@ function getStoredMembers(gymId) {
 function saveStoredMembers(gymId, members) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.membersFile, JSON.stringify(members, null, 2), 'utf8');
+  mongoStore.enqueue(`members:${p.gymId}`, () => mongoStore.syncTenantArray('members', p.gymId, members));
 }
 
 function autoResolveFloorAttendance(gymId, attendance) {
@@ -710,6 +736,7 @@ function getStoredAttendance(gymId) {
 function saveStoredAttendance(gymId, att) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.attendanceFile, JSON.stringify(att, null, 2), 'utf8');
+  mongoStore.enqueue(`attendance:${p.gymId}`, () => mongoStore.syncTenantArray('attendance', p.gymId, att));
 }
 
 function getStoredSettings(gymId) {
@@ -724,6 +751,7 @@ function getStoredSettings(gymId) {
 function saveStoredSettings(gymId, settings) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.settingsFile, JSON.stringify(settings, null, 2), 'utf8');
+  mongoStore.enqueue(`settings:${p.gymId}`, () => mongoStore.syncTenantSettings(p.gymId, settings));
 }
 
 function getStoredExpenses(gymId) {
@@ -736,6 +764,7 @@ function getStoredExpenses(gymId) {
 function saveStoredExpenses(gymId, expenses) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.expensesFile, JSON.stringify(expenses, null, 2), 'utf8');
+  mongoStore.enqueue(`expenses:${p.gymId}`, () => mongoStore.syncTenantArray('expenses', p.gymId, expenses));
 }
 
 function getStoredPayments(gymId) {
@@ -758,7 +787,7 @@ function getStoredPayments(gymId) {
         mode: m.paymentMode || 'UPI',
         date: m.joinDate || getTodayStrIST()
       }));
-    fs.writeFileSync(p.paymentsFile, JSON.stringify(seeded, null, 2), 'utf8');
+    saveStoredPayments(gymId, seeded);
     return seeded;
   }
   return [];
@@ -766,6 +795,7 @@ function getStoredPayments(gymId) {
 function saveStoredPayments(gymId, payments) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.paymentsFile, JSON.stringify(payments, null, 2), 'utf8');
+  mongoStore.enqueue(`payments:${p.gymId}`, () => mongoStore.syncTenantArray('payments', p.gymId, payments));
 }
 
 function getStoredEnquiries(gymId) {
@@ -778,6 +808,7 @@ function getStoredEnquiries(gymId) {
 function saveStoredEnquiries(gymId, enquiries) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.enquiriesFile, JSON.stringify(enquiries, null, 2), 'utf8');
+  mongoStore.enqueue(`enquiries:${p.gymId}`, () => mongoStore.syncTenantArray('enquiries', p.gymId, enquiries));
 }
 
 // ==========================================
@@ -1338,6 +1369,7 @@ const server = http.createServer(async (req, res) => {
         tokens = tokens.filter(tk => tk.email !== cleanEmail && tk.expiresAt > Date.now());
         tokens.push({ email: cleanEmail, role: targetRole, otpHash, expiresAt: Date.now() + 15 * 60 * 1000 });
         fs.writeFileSync(SAAS_RESET_TOKENS_FILE, JSON.stringify(tokens, null, 2), 'utf8');
+        mongoStore.enqueue('reset_tokens', () => mongoStore.syncResetTokens(tokens));
 
         const toEmail = targetRole === 'admin' ? (cfg.superAdminEmail || cleanEmail) : cleanEmail;
         const emailRes = await fetch('https://api.resend.com/emails', {
@@ -1397,6 +1429,7 @@ const server = http.createServer(async (req, res) => {
           otpVerified = true;
           tokens.splice(idx, 1);
           fs.writeFileSync(SAAS_RESET_TOKENS_FILE, JSON.stringify(tokens, null, 2), 'utf8');
+          mongoStore.enqueue('reset_tokens', () => mongoStore.syncResetTokens(tokens));
         }
       }
 
@@ -1550,7 +1583,10 @@ const server = http.createServer(async (req, res) => {
       },
       storageInfo: {
         dataDir: DATA_DIR,
-        isPersistentEnv: !!process.env.DATA_DIR
+        isPersistentEnv: !!process.env.DATA_DIR,
+        isMongoConnected: mongoStore.connected,
+        mongoDbName: mongoStore.dbName,
+        mongoLastError: mongoStore.lastError
       }
     });
   }
@@ -1723,6 +1759,7 @@ const server = http.createServer(async (req, res) => {
       if (fs.existsSync(tenantDir)) {
         fs.rmSync(tenantDir, { recursive: true, force: true });
       }
+      mongoStore.enqueue(`deleteTenant:${targetId}`, () => mongoStore.deleteTenantWorkspace(sanitizeGymId(targetId)));
       return sendJson(res, 200, { success: true });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2422,16 +2459,60 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  const localIp = getLocalIpAddress();
-  console.log('\n======================================================');
-  console.log(' 🚀 GYMDESK SAAS - MULTI-TENANT GYM CRM PLATFORM');
-  console.log('======================================================');
-  console.log(` 🌐 SaaS Landing Page:  http://localhost:${PORT}/`);
-  console.log(` 💻 Owner CRM Portal:   http://localhost:${PORT}/crm.html`);
-  console.log(` 👑 SuperAdmin Panel:   http://localhost:${PORT}/admin.html`);
-  console.log(` 📱 Member Punch Desk:  http://${localIp}:${PORT}/punch.html`);
-  console.log('======================================================\n');
+async function startGymDeskServer() {
+  const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URL || '';
+  let hydrateResult = { hydrated: false, emptyDb: false };
+  if (mongoUri) {
+    const conn = await mongoStore.connect(mongoUri);
+    if (conn.connected) {
+      hydrateResult = await mongoStore.hydrateToLocalFiles({
+        saasConfigFile: SAAS_CONFIG_FILE,
+        saasTenantsFile: SAAS_TENANTS_FILE,
+        saasLeadsFile: SAAS_LEADS_FILE,
+        saasResetTokensFile: SAAS_RESET_TOKENS_FILE,
+        tenantsDataDir: TENANTS_DATA_DIR
+      });
+    }
+  }
+
+  bootstrapSaasDatabase();
+
+  if (mongoStore.connected && hydrateResult.emptyDb) {
+    await mongoStore.pushAllLocalToMongo({
+      config: getSaasConfig(),
+      tenants: getTenants(),
+      leads: getLeads(),
+      getTenantFilesFn: (id) => ({
+        settings: getStoredSettings(id),
+        members: getStoredMembers(id),
+        attendance: getStoredAttendance(id),
+        expenses: getStoredExpenses(id),
+        payments: getStoredPayments(id),
+        enquiries: getStoredEnquiries(id)
+      })
+    });
+  }
+
+  server.listen(PORT, '0.0.0.0', () => {
+    const localIp = getLocalIpAddress();
+    const dbStatus = mongoStore.connected
+      ? `MongoDB Atlas/Compass ("${mongoStore.dbName}")`
+      : `Local JSON (${DATA_DIR})`;
+    console.log('\n======================================================');
+    console.log(' 🚀 GYMDESK SAAS - MULTI-TENANT GYM CRM PLATFORM');
+    console.log('======================================================');
+    console.log(` 🌐 SaaS Landing Page:  http://localhost:${PORT}/`);
+    console.log(` 💻 Owner CRM Portal:   http://localhost:${PORT}/crm.html`);
+    console.log(` 👑 SuperAdmin Panel:   http://localhost:${PORT}/admin.html`);
+    console.log(` 📱 Member Punch Desk:  http://${localIp}:${PORT}/punch.html`);
+    console.log(` 💾 Storage Engine:     ${dbStatus}`);
+    console.log('======================================================\n');
+  });
+}
+
+startGymDeskServer().catch(err => {
+  console.error('Fatal startup error:', err);
+  process.exit(1);
 });
 
 module.exports = server;
