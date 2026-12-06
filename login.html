@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login Portal — GymDesk Smart Gym CRM &amp; SuperAdmin</title>
+  <title>Login &amp; Password Reset — GymDesk Smart Gym CRM &amp; SuperAdmin</title>
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#f97316">
@@ -35,7 +35,7 @@
       <img src="icon.svg" alt="GymDesk Logo" class="w-9 h-9 rounded-xl shadow-md">
       <div>
         <div class="text-lg font-extrabold leading-none">Gym<span class="text-orange-500">Desk</span></div>
-        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Unified Login Portal</div>
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">Email Login &amp; Reset Portal</div>
       </div>
     </a>
     <a href="/" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold border border-white/10 flex items-center gap-1.5 transition">
@@ -64,24 +64,29 @@
         </button>
       </div>
 
-      <!-- 1. GYM OWNER CRM LOGIN PANEL -->
+      <!-- 1. GYM OWNER CRM EMAIL LOGIN PANEL -->
       <div id="panel-crm-login" class="space-y-5">
         <div>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-bold uppercase tracking-wider">
-            <i class="fa-solid fa-lock text-[9px]"></i> Client &amp; Owner Access
+            <i class="fa-solid fa-envelope text-[9px]"></i> Email &amp; Password Login
           </span>
           <h1 class="text-xl font-extrabold text-slate-900 mt-2">Apne Gym CRM Me Login Karein</h1>
-          <p class="text-xs text-slate-500 mt-1">Apna registered Username, Mobile Number, Email ya License Key aur Password daalein.</p>
+          <p class="text-xs text-slate-500 mt-1">Apna registered Email Address aur Password daal kar workspace kholein.</p>
         </div>
 
         <form id="crm-login-form" onsubmit="handleUnifiedCrmLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Login ID (Username / Phone / License Key) *</label>
-            <input type="text" id="crm-identifier" required autocomplete="username" placeholder="e.g. rishi ya 9876543210 ya GD-XXXX" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none transition font-medium">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Email Address *</label>
+            <input type="email" id="crm-identifier" required autocomplete="email" placeholder="e.g. owner@yourgym.com" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none transition font-medium">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-700">Password *</label>
+              <button type="button" onclick="openForgotPassword('owner')" class="text-[11px] font-bold text-orange-600 hover:text-orange-700 transition">
+                Forgot Password?
+              </button>
+            </div>
             <div class="relative">
               <input type="password" id="crm-password" required autocomplete="current-password" placeholder="Enter your password" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-slate-900 font-mono focus:outline-none transition">
               <button type="button" onclick="togglePasswordVis('crm-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs">
@@ -91,6 +96,7 @@
           </div>
 
           <div id="crm-login-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
+          <div id="crm-login-success" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-semibold"></div>
 
           <button type="submit" id="btn-crm-submit" class="w-full btn-solar py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2">
             <i class="fa-solid fa-right-to-bracket"></i>
@@ -101,7 +107,7 @@
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
           <div class="text-xs font-semibold text-slate-700">Naya Gym Account Khud Banayein?</div>
           <button type="button" onclick="switchLoginMode('trial')" class="inline-flex items-center justify-center gap-1.5 text-xs font-extrabold text-orange-600 hover:text-orange-700 transition">
-            <span>Start 7-Day Free Trial (Instant Account)</span>
+            <span>Start 7-Day Free Trial (Email + Password)</span>
             <i class="fa-solid fa-arrow-right text-[10px]"></i>
           </button>
         </div>
@@ -114,7 +120,7 @@
             <i class="fa-solid fa-bolt text-[9px]"></i> Instant 7-Day Free Trial
           </span>
           <h1 class="text-xl font-extrabold text-slate-900 mt-2">Apna Free Trial Account Banayein</h1>
-          <p class="text-xs text-slate-500 mt-1">30 seconds me apna Gym CRM khud create karein (7 din baad auto-expire hoga).</p>
+          <p class="text-xs text-slate-500 mt-1">Email aur Password set karke 30 seconds me apna CRM shuru karein (7 din baad auto-expire hoga).</p>
         </div>
 
         <form id="trial-signup-form" onsubmit="handleUnifiedTrialSignup(event)" class="space-y-3">
@@ -132,15 +138,13 @@
               <input type="tel" id="trial-phone" required placeholder="9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none">
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Username (Optional)</label>
-              <input type="text" id="trial-username" placeholder="Auto if blank" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none">
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Create Password *</label>
-              <input type="password" id="trial-password" required minlength="4" placeholder="Min 4 chars" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none">
-            </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address * <span class="text-[10px] font-normal text-slate-400">(Login &amp; Password Reset ke liye)</span></label>
+            <input type="email" id="trial-email" required placeholder="owner@yourgym.com" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2 text-sm text-slate-900 focus:outline-none">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Create Password *</label>
+            <input type="password" id="trial-password" required minlength="4" placeholder="Min 4 characters" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3 py-2 text-sm font-mono text-slate-900 focus:outline-none">
           </div>
 
           <div id="trial-signup-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
@@ -152,24 +156,29 @@
         </form>
       </div>
 
-      <!-- 2. SELLER SUPERADMIN LOGIN PANEL -->
+      <!-- 3. SELLER SUPERADMIN EMAIL LOGIN PANEL -->
       <div id="panel-admin-login" class="space-y-5 hidden">
         <div>
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900 text-orange-400 text-[10px] font-bold uppercase tracking-wider">
             <i class="fa-solid fa-crown text-[9px]"></i> Software Owner Control Room
           </span>
           <h1 class="text-xl font-extrabold text-slate-900 mt-2">Seller SuperAdmin Login</h1>
-          <p class="text-xs text-slate-500 mt-1">Naye client accounts banane, free trial requests approve karne aur yearly subscriptions manage karne ke liye login karein.</p>
+          <p class="text-xs text-slate-500 mt-1">Apne Admin Email aur Password se SuperAdmin Panel me login karein.</p>
         </div>
 
         <form id="superadmin-login-form" onsubmit="handleUnifiedAdminLogin(event)" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Username *</label>
-            <input type="text" id="admin-username" required autocomplete="username" placeholder="Admin Username" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none transition font-medium">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Email *</label>
+            <input type="email" id="admin-email" required autocomplete="email" placeholder="admin@gymdesk.in" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none transition font-medium">
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Password *</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-slate-700">SuperAdmin Password *</label>
+              <button type="button" onclick="openForgotPassword('admin')" class="text-[11px] font-bold text-orange-600 hover:text-orange-700 transition">
+                Forgot Password?
+              </button>
+            </div>
             <div class="relative">
               <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-slate-900 font-mono focus:outline-none transition">
               <button type="button" onclick="togglePasswordVis('admin-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs">
@@ -187,23 +196,87 @@
         </form>
       </div>
 
+      <!-- 4. FORGOT PASSWORD / PASSWORD RESET PANEL -->
+      <div id="panel-forgot-password" class="space-y-4 hidden">
+        <div class="flex items-center justify-between">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase tracking-wider">
+            <i class="fa-solid fa-key text-[9px]"></i> Password Reset
+          </span>
+          <button type="button" onclick="switchLoginMode(fpRole === 'admin' ? 'admin' : 'crm')" class="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1">
+            <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Login
+          </button>
+        </div>
+
+        <div>
+          <h1 class="text-xl font-extrabold text-slate-900">Apna Password Reset Karein</h1>
+          <p class="text-xs text-slate-500 mt-1">Apna registered Email verify karke naya password set karein.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+          <button type="button" id="fp-role-owner" onclick="setForgotRole('owner')" class="py-1.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs">Gym Owner CRM</button>
+          <button type="button" id="fp-role-admin" onclick="setForgotRole('admin')" class="py-1.5 rounded-lg text-[11px] font-semibold text-slate-500">Seller SuperAdmin</button>
+        </div>
+
+        <!-- Step 1: Verify Email -->
+        <form id="fp-step1-form" onsubmit="handleForgotStep1(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Registered Email Address *</label>
+            <input type="email" id="fp-email" required placeholder="e.g. owner@yourgym.com" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none">
+          </div>
+          <div id="fp-step1-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
+          <button type="submit" id="btn-fp-step1" class="w-full btn-solar py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm">
+            Continue to Reset Password
+          </button>
+        </form>
+
+        <!-- Step 2: Verify OTP or Secondary Proof & Set New Password -->
+        <form id="fp-step2-form" onsubmit="handleForgotStep2(event)" class="space-y-3.5 hidden">
+          <div id="fp-step2-info" class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium"></div>
+
+          <div id="fp-otp-wrap" class="hidden">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Email OTP (6-Digit) *</label>
+            <input type="text" id="fp-otp" maxlength="6" placeholder="123456" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-sm font-mono tracking-widest text-slate-900 focus:outline-none">
+          </div>
+
+          <div id="fp-proof-wrap">
+            <label class="block text-xs font-semibold text-slate-700 mb-1" id="fp-proof-label">Registered Mobile Number (ya License Key) *</label>
+            <input type="text" id="fp-proof" placeholder="e.g. 9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (Min 4 chars) *</label>
+            <input type="password" id="fp-new-pass" required minlength="4" placeholder="Enter new password" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+          </div>
+
+          <div id="fp-step2-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
+
+          <button type="submit" id="btn-fp-step2" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition">
+            Reset Password Now
+          </button>
+        </form>
+      </div>
+
     </div>
   </main>
 
   <!-- Footer -->
   <footer class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-5 text-center text-[11px] text-slate-500">
-    &copy; GymDesk SaaS &bull; Secure Token Authentication &bull; Protected Multi-Tenant Workspace
+    &copy; GymDesk SaaS &bull; Email &amp; Password Auth &bull; Password Reset Enabled
   </footer>
 
   <script>
     const SESSION_STORAGE_KEY = 'gymdesk_session';
     const ADMIN_TOKEN_KEY = 'gymdesk_admin_token';
+    let fpRole = 'owner';
+    let fpMethod = 'identity_verify';
 
     function switchLoginMode(mode) {
-      const m = ['crm', 'trial', 'admin'].includes(mode) ? mode : 'crm';
+      const m = ['crm', 'trial', 'admin', 'forgot'].includes(mode) ? mode : 'crm';
       const crmPanel = document.getElementById('panel-crm-login');
       const trialPanel = document.getElementById('panel-trial-signup');
       const adminPanel = document.getElementById('panel-admin-login');
+      const forgotPanel = document.getElementById('panel-forgot-password');
+
       const crmBtn = document.getElementById('tab-btn-crm');
       const trialBtn = document.getElementById('tab-btn-trial');
       const adminBtn = document.getElementById('tab-btn-admin');
@@ -211,6 +284,7 @@
       if (crmPanel) crmPanel.classList.toggle('hidden', m !== 'crm');
       if (trialPanel) trialPanel.classList.toggle('hidden', m !== 'trial');
       if (adminPanel) adminPanel.classList.toggle('hidden', m !== 'admin');
+      if (forgotPanel) forgotPanel.classList.toggle('hidden', m !== 'forgot');
 
       if (crmBtn) {
         crmBtn.className = m === 'crm'
@@ -229,45 +303,83 @@
       }
     }
 
-    async function handleUnifiedTrialSignup(e) {
-      e.preventDefault();
-      const gymName = document.getElementById('trial-gym-name')?.value.trim();
-      const ownerName = document.getElementById('trial-owner-name')?.value.trim();
-      const phone = document.getElementById('trial-phone')?.value.trim();
-      const username = document.getElementById('trial-username')?.value.trim() || '';
-      const password = document.getElementById('trial-password')?.value.trim();
-      const errBox = document.getElementById('trial-signup-error');
-      const btn = document.getElementById('btn-trial-submit');
+    function setForgotRole(role) {
+      fpRole = role === 'admin' ? 'admin' : 'owner';
+      const ownerBtn = document.getElementById('fp-role-owner');
+      const adminBtn = document.getElementById('fp-role-admin');
+      if (ownerBtn) ownerBtn.className = fpRole === 'owner' ? 'py-1.5 rounded-lg text-[11px] font-bold bg-white text-slate-900 shadow-2xs' : 'py-1.5 rounded-lg text-[11px] font-semibold text-slate-500';
+      if (adminBtn) adminBtn.className = fpRole === 'admin' ? 'py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white shadow-2xs' : 'py-1.5 rounded-lg text-[11px] font-semibold text-slate-500';
 
+      const fpEmail = document.getElementById('fp-email');
+      if (fpEmail && !fpEmail.value) {
+        fpEmail.placeholder = fpRole === 'admin' ? 'admin@gymdesk.in' : 'owner@yourgym.com';
+      }
+    }
+
+    function openForgotPassword(role) {
+      setForgotRole(role || 'owner');
+      const emailPrefill = role === 'admin'
+        ? (document.getElementById('admin-email')?.value.trim() || '')
+        : (document.getElementById('crm-identifier')?.value.trim() || '');
+      const fpEmail = document.getElementById('fp-email');
+      if (fpEmail && emailPrefill) fpEmail.value = emailPrefill;
+
+      document.getElementById('fp-step1-form')?.classList.remove('hidden');
+      document.getElementById('fp-step2-form')?.classList.add('hidden');
+      document.getElementById('fp-step1-error')?.classList.add('hidden');
+      document.getElementById('fp-step2-error')?.classList.add('hidden');
+      switchLoginMode('forgot');
+    }
+
+    async function handleForgotStep1(e) {
+      e.preventDefault();
+      const email = document.getElementById('fp-email')?.value.trim();
+      const errBox = document.getElementById('fp-step1-error');
+      const btn = document.getElementById('btn-fp-step1');
       if (errBox) errBox.classList.add('hidden');
-      if (!gymName || !phone || !password) return;
 
       if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Creating 7-Day Trial...</span>';
+        btn.textContent = 'Checking Email...';
       }
 
       try {
-        const res = await fetch('/api/saas/register-trial', {
+        const res = await fetch('/api/auth/forgot-password', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ gymName, ownerName, phone, username, password })
+          body: JSON.stringify({ email, role: fpRole })
         });
         const data = await res.json();
-        if (!res.ok || !data.success || !data.token) {
-          throw new Error(data.error || 'Trial signup failed');
+        if (!res.ok || !data.success) throw new Error(data.error || 'Account not found');
+
+        fpMethod = data.method || 'identity_verify';
+        document.getElementById('fp-step1-form')?.classList.add('hidden');
+        document.getElementById('fp-step2-form')?.classList.remove('hidden');
+        document.getElementById('fp-step2-info').textContent = data.message || 'Verification detail aur naya password daalein.';
+
+        const otpWrap = document.getElementById('fp-otp-wrap');
+        const proofWrap = document.getElementById('fp-proof-wrap');
+        const proofLabel = document.getElementById('fp-proof-label');
+        const proofInput = document.getElementById('fp-proof');
+
+        if (fpMethod === 'email_otp') {
+          otpWrap?.classList.remove('hidden');
+          proofWrap?.classList.add('hidden');
+          document.getElementById('fp-otp')?.setAttribute('required', 'required');
+          proofInput?.removeAttribute('required');
+        } else {
+          otpWrap?.classList.add('hidden');
+          proofWrap?.classList.remove('hidden');
+          document.getElementById('fp-otp')?.removeAttribute('required');
+          proofInput?.setAttribute('required', 'required');
+          if (fpRole === 'admin') {
+            proofLabel.textContent = 'SuperAdmin Recovery PIN (ya Seller Phone) *';
+            proofInput.placeholder = 'Recovery PIN ya Mobile';
+          } else {
+            proofLabel.textContent = 'Registered Mobile Number (ya License Key) *';
+            proofInput.placeholder = 'e.g. 9876543210 ya GD-XXXX-YYYY';
+          }
         }
-
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
-          token: data.token,
-          gymId: data.tenant.gymId,
-          gymName: data.tenant.gymName,
-          username: data.tenant.username,
-          licenseKey: data.tenant.licenseKey,
-          isDemo: false
-        }));
-
-        window.location.href = '/crm.html';
       } catch (err) {
         if (errBox) {
           errBox.textContent = err.message;
@@ -276,7 +388,70 @@
       } finally {
         if (btn) {
           btn.disabled = false;
-          btn.innerHTML = '<i class="fa-solid fa-rocket"></i> <span>Create 7-Day Trial & Open CRM</span>';
+          btn.textContent = 'Continue to Reset Password';
+        }
+      }
+    }
+
+    async function handleForgotStep2(e) {
+      e.preventDefault();
+      const email = document.getElementById('fp-email')?.value.trim();
+      const otp = document.getElementById('fp-otp')?.value.trim();
+      const proof = document.getElementById('fp-proof')?.value.trim();
+      const newPassword = document.getElementById('fp-new-pass')?.value.trim();
+      const errBox = document.getElementById('fp-step2-error');
+      const btn = document.getElementById('btn-fp-step2');
+
+      if (errBox) errBox.classList.add('hidden');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Resetting Password...';
+      }
+
+      try {
+        const body = { email, role: fpRole, newPassword };
+        if (fpMethod === 'email_otp') {
+          body.otp = otp;
+        } else if (fpRole === 'admin') {
+          body.recoveryPin = proof;
+          body.phone = proof;
+        } else {
+          body.phone = proof;
+          body.licenseKey = proof;
+        }
+
+        const res = await fetch('/api/auth/reset-password', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Reset failed');
+
+        if (fpRole === 'admin') {
+          const inp = document.getElementById('admin-email');
+          if (inp) inp.value = email;
+          switchLoginMode('admin');
+          alert(data.message);
+        } else {
+          const inp = document.getElementById('crm-identifier');
+          if (inp) inp.value = email;
+          switchLoginMode('crm');
+          const okBox = document.getElementById('crm-login-success');
+          if (okBox) {
+            okBox.textContent = data.message;
+            okBox.classList.remove('hidden');
+          }
+        }
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Reset Password Now';
         }
       }
     }
@@ -293,13 +468,15 @@
 
     async function handleUnifiedCrmLogin(e) {
       e.preventDefault();
-      const identifier = document.getElementById('crm-identifier')?.value.trim();
+      const email = document.getElementById('crm-identifier')?.value.trim();
       const password = document.getElementById('crm-password')?.value.trim();
       const errBox = document.getElementById('crm-login-error');
+      const okBox = document.getElementById('crm-login-success');
       const btn = document.getElementById('btn-crm-submit');
 
       if (errBox) errBox.classList.add('hidden');
-      if (!identifier || !password) return;
+      if (okBox) okBox.classList.add('hidden');
+      if (!email || !password) return;
 
       if (btn) {
         btn.disabled = true;
@@ -310,17 +487,18 @@
         const res = await fetch('/api/auth/gym-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier, password })
+          body: JSON.stringify({ email, password })
         });
         const data = await res.json();
         if (!res.ok || !data.success || !data.token) {
-          throw new Error(data.error || 'Invalid Login ID ya Password');
+          throw new Error(data.error || 'Invalid Email ya Password');
         }
 
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
           token: data.token,
           gymId: data.tenant.gymId,
           gymName: data.tenant.gymName,
+          email: data.tenant.email,
           username: data.tenant.username,
           licenseKey: data.tenant.licenseKey,
           isDemo: !!data.tenant.isDemo
@@ -340,15 +518,68 @@
       }
     }
 
+    async function handleUnifiedTrialSignup(e) {
+      e.preventDefault();
+      const gymName = document.getElementById('trial-gym-name')?.value.trim();
+      const ownerName = document.getElementById('trial-owner-name')?.value.trim();
+      const phone = document.getElementById('trial-phone')?.value.trim();
+      const email = document.getElementById('trial-email')?.value.trim();
+      const password = document.getElementById('trial-password')?.value.trim();
+      const errBox = document.getElementById('trial-signup-error');
+      const btn = document.getElementById('btn-trial-submit');
+
+      if (errBox) errBox.classList.add('hidden');
+      if (!gymName || !phone || !email || !password) return;
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Creating 7-Day Trial...</span>';
+      }
+
+      try {
+        const res = await fetch('/api/saas/register-trial', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ gymName, ownerName, phone, email, password })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.token) {
+          throw new Error(data.error || 'Trial signup failed');
+        }
+
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+          token: data.token,
+          gymId: data.tenant.gymId,
+          gymName: data.tenant.gymName,
+          email: data.tenant.email,
+          username: data.tenant.username,
+          licenseKey: data.tenant.licenseKey,
+          isDemo: false
+        }));
+
+        window.location.href = '/crm.html';
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-rocket"></i> <span>Create 7-Day Trial & Open CRM</span>';
+        }
+      }
+    }
+
     async function handleUnifiedAdminLogin(e) {
       e.preventDefault();
-      const username = document.getElementById('admin-username')?.value.trim();
+      const email = document.getElementById('admin-email')?.value.trim();
       const password = document.getElementById('admin-password')?.value.trim();
       const errBox = document.getElementById('admin-login-error');
       const btn = document.getElementById('btn-admin-submit');
 
       if (errBox) errBox.classList.add('hidden');
-      if (!username || !password) return;
+      if (!email || !password) return;
 
       if (btn) {
         btn.disabled = true;
@@ -359,7 +590,7 @@
         const res = await fetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify({ email, password })
         });
         const data = await res.json();
         if (!res.ok || !data.success || !data.token) {
@@ -384,12 +615,19 @@
     document.addEventListener('DOMContentLoaded', () => {
       const params = new URLSearchParams(window.location.search);
       const tab = (params.get('tab') || '').toLowerCase();
-      const gymPrefill = params.get('key') || params.get('gym') || '';
-      if (gymPrefill) {
+      const role = (params.get('role') || '').toLowerCase();
+      const prefillEmail = params.get('email') || '';
+
+      if (prefillEmail) {
         const inp = document.getElementById('crm-identifier');
-        if (inp) inp.value = gymPrefill;
+        if (inp) inp.value = prefillEmail;
+        const fp = document.getElementById('fp-email');
+        if (fp) fp.value = prefillEmail;
       }
-      if (tab === 'admin' || tab === 'superadmin') {
+
+      if (tab === 'forgot' || tab === 'reset') {
+        openForgotPassword(role === 'admin' ? 'admin' : 'owner');
+      } else if (tab === 'admin' || tab === 'superadmin') {
         switchLoginMode('admin');
       } else if (tab === 'trial' || tab === 'signup' || tab === 'register') {
         switchLoginMode('trial');

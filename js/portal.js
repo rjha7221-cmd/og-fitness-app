@@ -1754,10 +1754,12 @@ function applyGymSettings(s) {
 
   // Security & Account tab fields
   const sess = getGymSession();
+  const secEmail = document.getElementById('sec-email');
   const secUser = document.getElementById('sec-username');
   const secLic = document.getElementById('settings-account-license');
   const secCard = document.getElementById('settings-security-card');
   if (sess) {
+    if (secEmail && !secEmail.value) secEmail.value = sess.email || s.email || '';
     if (secUser && !secUser.value) secUser.value = sess.username || sess.gymId || '';
     if (secLic) secLic.textContent = `License: ${sess.licenseKey || '-'}`;
     if (secCard) secCard.classList.toggle('opacity-60', !!sess.isDemo);
@@ -4108,6 +4110,7 @@ async function handleGymLoginSubmit(e) {
       token: data.token,
       gymId: data.tenant.gymId,
       gymName: data.tenant.gymName,
+      email: data.tenant.email,
       username: data.tenant.username,
       licenseKey: data.tenant.licenseKey,
       isDemo: !!data.tenant.isDemo
@@ -4138,6 +4141,7 @@ async function handleChangeOwnerPassword() {
     showNotification('Demo account ka password change nahi kiya ja sakta. Apne real Gym account se login karein.', 'warning');
     return;
   }
+  const newEmail = document.getElementById('sec-email')?.value.trim();
   const newUsername = document.getElementById('sec-username')?.value.trim();
   const currentPassword = document.getElementById('sec-current-pass')?.value;
   const newPassword = document.getElementById('sec-new-pass')?.value;
@@ -4151,18 +4155,17 @@ async function handleChangeOwnerPassword() {
     const res = await fetch('/api/auth/change-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ currentPassword, newPassword, newUsername })
+      body: JSON.stringify({ currentPassword, newPassword, newUsername, newEmail })
     });
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
 
-    if (data.username) {
-      sess.username = data.username;
-      setGymSession(sess);
-    }
+    if (data.email) sess.email = data.email;
+    if (data.username) sess.username = data.username;
+    setGymSession(sess);
     document.getElementById('sec-current-pass').value = '';
     document.getElementById('sec-new-pass').value = '';
-    showNotification('✅ Login ID & Password successfully updated!', 'success');
+    showNotification('✅ Login Email & Password successfully updated!', 'success');
   } catch (err) {
     showNotification('❌ ' + err.message, 'error');
   }

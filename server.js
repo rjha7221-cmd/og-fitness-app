@@ -224,6 +224,7 @@ const TENANTS_DATA_DIR = path.join(DATA_DIR, 'tenants');
 const SAAS_CONFIG_FILE = path.join(SAAS_DIR, 'config.json');
 const SAAS_TENANTS_FILE = path.join(SAAS_DIR, 'tenants.json');
 const SAAS_LEADS_FILE = path.join(SAAS_DIR, 'leads.json');
+const SAAS_RESET_TOKENS_FILE = path.join(SAAS_DIR, 'reset_tokens.json');
 
 function getSaasConfig() {
   let cfg = null;
@@ -245,6 +246,7 @@ function getSaasConfig() {
   if (!cfg.trialDays || cfg.trialDays === 14) { cfg.trialDays = 7; dirty = true; }
   if (!cfg.jwtSecret) { cfg.jwtSecret = crypto.randomBytes(32).toString('hex'); dirty = true; }
   if (!cfg.superAdminUsername) { cfg.superAdminUsername = 'rishi'; dirty = true; }
+  if (!cfg.superAdminEmail) { cfg.superAdminEmail = 'admin@gymdesk.in'; dirty = true; }
   if (!cfg.superAdminPasswordHash) {
     const defaultPass = process.env.SUPERADMIN_PASSWORD || 'Rishi@7440';
     cfg.superAdminPasswordHash = hashPassword(defaultPass);
@@ -1062,6 +1064,7 @@ const server = http.createServer(async (req, res) => {
       const gymName = String(payload.gymName || '').trim();
       const ownerName = String(payload.ownerName || 'Gym Owner').trim();
       const city = String(payload.city || '').trim();
+      const email = String(payload.email || '').trim().toLowerCase();
       const rawPhone = String(payload.phone || '').replace(/\D/g, '');
       const normalizedPhone = rawPhone.length > 10 ? rawPhone.slice(-10) : rawPhone;
       const password = String(payload.password || '').trim();
@@ -1070,11 +1073,22 @@ const server = http.createServer(async (req, res) => {
       if (!gymName || normalizedPhone.length < 10) {
         return sendJson(res, 400, { success: false, error: 'Gym ka naam aur valid 10-digit mobile number zaroori hai.' });
       }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { success: false, error: 'Valid Email Address daalna zaroori hai (Login aur Password Reset ke liye).' });
+      }
       if (!password || password.length < 4) {
         return sendJson(res, 400, { success: false, error: 'Kam se kam 4 characters ka Password set karein.' });
       }
 
-      // Prevent repeat free trials on same mobile number
+      // Prevent repeat free trials on same Email or Mobile Number
+      const existingByEmail = tenants.find(t => !t.isDemo && t.email && t.email.toLowerCase() === email);
+      if (existingByEmail) {
+        return sendJson(res, 409, {
+          success: false,
+          error: 'Is Email Address par pehle se account ya Free Trial bana hua hai. Kripya login karein ya Password Reset use karein.'
+        });
+      }
+
       const existingByPhone = tenants.find(t => {
         if (t.isDemo) return false;
         const tDigits = String(t.phone || '').replace(/\D/g, '');
@@ -1084,7 +1098,7 @@ const server = http.createServer(async (req, res) => {
       if (existingByPhone) {
         return sendJson(res, 409, {
           success: false,
-          error: 'Is mobile number par pehle se GymDesk account/trial bana hua hai. Apne Login ID se login karein.'
+          error: 'Is mobile number par pehle se GymDesk account/trial bana hua hai. Apne registered Email ID se login karein.'
         });
       }
 
@@ -1097,7 +1111,7 @@ const server = http.createServer(async (req, res) => {
           return sendJson(res, 409, { success: false, error: `Username "${username}" pehle se registered hai. Koi aur username chunein.` });
         }
       } else {
-        username = generateUsername(gymName, tenants);
+        username = generateUsername(email.split('@')[0] || gymName, tenants);
       }
 
       let gymId = generateGymSlug(gymName);
@@ -1115,7 +1129,7 @@ const server = http.createServer(async (req, res) => {
         ownerName,
         username,
         phone: normalizedPhone,
-        email: String(payload.email || '').trim(),
+        email,
         city,
         planType: 'Trial',
         yearlyFee: 0,
@@ -1170,6 +1184,7 @@ const server = http.createServer(async (req, res) => {
         tenant: sanitizeTenantForPublicResponse(newTenant),
         trialDays,
         credentials: {
+          email,
           username,
           licenseKey: newTenant.licenseKey,
           gymId: newTenant.gymId,
@@ -1182,31 +1197,32 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Real Gym Owner Login (Username / Phone / Email / License Key + Password)
+  // Real Gym Owner Login (Email + Password; backward-compatible fallback on Username / Phone / License Key)
   if (pathname === '/api/auth/gym-login' && req.method === 'POST') {
     try {
-      const { identifier, password, isDemoLaunch } = await readJsonBody(req);
+      const { email, identifier, password, isDemoLaunch } = await readJsonBody(req);
       if (isDemoLaunch) {
-        return sendJson(res, 403, { success: false, error: 'Public Live Demo disable kar diya gaya hai. Kripya apna real Login ID & Password daalein ya 7-Day Free Trial start karein.' });
+        return sendJson(res, 403, { success: false, error: 'Public Live Demo disable kar diya gaya hai. Kripya apna Email & Password daalein ya 7-Day Free Trial start karein.' });
       }
       const cfg = getSaasConfig();
       const tenants = getTenants();
 
+      const loginId = email || identifier;
       let tenant = null;
-      if (identifier) {
-        const cleanId = String(identifier).trim().toLowerCase();
+      if (loginId) {
+        const cleanId = String(loginId).trim().toLowerCase();
         const cleanDigits = cleanId.replace(/\D/g, '');
         tenant = tenants.find(t =>
+          (t.email && t.email.toLowerCase() === cleanId) ||
           (t.username && t.username.toLowerCase() === cleanId) ||
           t.gymId.toLowerCase() === cleanId ||
           (t.licenseKey && t.licenseKey.toLowerCase() === cleanId) ||
-          (t.email && t.email.toLowerCase() === cleanId) ||
           (cleanDigits && cleanDigits.length >= 8 && t.phone && t.phone.replace(/\D/g, '') === cleanDigits)
         );
       }
 
       if (!tenant) {
-        return sendJson(res, 401, { success: false, error: 'Invalid Login ID! Username, Phone ya License Key check karein.' });
+        return sendJson(res, 401, { success: false, error: 'Invalid Email ID! Registered Email check karein ya naya Trial account banayein.' });
       }
 
       if (tenant.isDemo) {
@@ -1248,7 +1264,7 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 403, { success: false, error: 'Sirf registered gym owners apna password badal sakte hain.' });
     }
     try {
-      const { currentPassword, newPassword, newUsername } = await readJsonBody(req);
+      const { currentPassword, newPassword, newUsername, newEmail } = await readJsonBody(req);
       const tenants = getTenants();
       const tenant = tenants.find(t => t.gymId === gymId);
       if (!tenant) return sendJson(res, 404, { success: false, error: 'Account not found' });
@@ -1258,6 +1274,17 @@ const server = http.createServer(async (req, res) => {
       }
       if (!newPassword || String(newPassword).length < 4) {
         return sendJson(res, 400, { success: false, error: 'Naya password kam se kam 4 characters ka hona chahiye.' });
+      }
+
+      if (newEmail && String(newEmail).trim()) {
+        const cleanEmail = String(newEmail).trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+          return sendJson(res, 400, { success: false, error: 'Valid Email Address daalein.' });
+        }
+        if (tenants.some(t => !t.isDemo && t.gymId !== gymId && (t.email || '').toLowerCase() === cleanEmail)) {
+          return sendJson(res, 400, { success: false, error: 'Ye Email Address kisi aur gym ke paas registered hai.' });
+        }
+        tenant.email = cleanEmail;
       }
 
       if (newUsername && String(newUsername).trim()) {
@@ -1270,7 +1297,156 @@ const server = http.createServer(async (req, res) => {
 
       tenant.passwordHash = hashPassword(newPassword);
       saveTenants(tenants);
-      return sendJson(res, 200, { success: true, username: tenant.username, message: 'Login ID & Password successfully updated!' });
+      return sendJson(res, 200, { success: true, email: tenant.email, username: tenant.username, message: 'Login Email & Password successfully updated!' });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Forgot Password Step 1: Request OTP (via Resend Email API) or Identity Verification mode
+  if (pathname === '/api/auth/forgot-password' && req.method === 'POST') {
+    try {
+      const { email, role } = await readJsonBody(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail) {
+        return sendJson(res, 400, { success: false, error: 'Apna registered Email Address daalein.' });
+      }
+
+      const cfg = getSaasConfig();
+      const targetRole = role === 'admin' ? 'admin' : 'owner';
+
+      if (targetRole === 'admin') {
+        const adminEmail = String(cfg.superAdminEmail || '').trim().toLowerCase();
+        const adminUser = String(cfg.superAdminUsername || '').trim().toLowerCase();
+        if (cleanEmail !== adminEmail && cleanEmail !== adminUser) {
+          return sendJson(res, 404, { success: false, error: 'Is Email par koi SuperAdmin account nahi mila.' });
+        }
+      } else {
+        const tenants = getTenants();
+        const tenant = tenants.find(t => !t.isDemo && (t.email || '').toLowerCase() === cleanEmail);
+        if (!tenant) {
+          return sendJson(res, 404, { success: false, error: 'Is Email Address par koi Gym CRM account registered nahi mila.' });
+        }
+      }
+
+      const resendKey = process.env.RESEND_API_KEY || cfg.resendApiKey || '';
+      if (resendKey) {
+        const otp = String(crypto.randomInt(100000, 999999));
+        const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+        let tokens = [];
+        try { tokens = JSON.parse(fs.readFileSync(SAAS_RESET_TOKENS_FILE, 'utf8')); } catch (e) {}
+        tokens = tokens.filter(tk => tk.email !== cleanEmail && tk.expiresAt > Date.now());
+        tokens.push({ email: cleanEmail, role: targetRole, otpHash, expiresAt: Date.now() + 15 * 60 * 1000 });
+        fs.writeFileSync(SAAS_RESET_TOKENS_FILE, JSON.stringify(tokens, null, 2), 'utf8');
+
+        const toEmail = targetRole === 'admin' ? (cfg.superAdminEmail || cleanEmail) : cleanEmail;
+        const emailRes = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${resendKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            from: cfg.emailFrom || 'GymDesk Security <onboarding@resend.dev>',
+            to: [toEmail],
+            subject: `GymDesk Password Reset OTP: ${otp}`,
+            html: `<div style="font-family:sans-serif;padding:20px"><h2>GymDesk Password Reset</h2><p>Aapka 6-digit password reset OTP hai:</p><h1 style="letter-spacing:6px;color:#ea580c">${otp}</h1><p>Ye code 15 minutes me expire ho jayega.</p></div>`
+          })
+        });
+        if (!emailRes.ok) {
+          return sendJson(res, 502, { success: false, error: 'Email send karne me dikkat aayi. Backup mobile/license verification use karein.' });
+        }
+        return sendJson(res, 200, {
+          success: true,
+          method: 'email_otp',
+          message: '6-digit verification OTP aapke registered email par bhej diya gaya hai.'
+        });
+      }
+
+      return sendJson(res, 200, {
+        success: true,
+        method: 'identity_verify',
+        message: targetRole === 'admin'
+          ? 'Email verified! Security ke liye SuperAdmin Recovery PIN (ya Seller Phone) aur Naya Password daalein.'
+          : 'Email verified! Security ke liye apna Registered Mobile Number (ya License Key) aur Naya Password daalein.'
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Forgot Password Step 2: Verify OTP OR Registered Secondary Proof & Reset Password
+  if (pathname === '/api/auth/reset-password' && req.method === 'POST') {
+    try {
+      const { email, role, otp, phone, licenseKey, recoveryPin, newPassword } = await readJsonBody(req);
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const targetRole = role === 'admin' ? 'admin' : 'owner';
+
+      if (!cleanEmail || !newPassword || String(newPassword).length < 4) {
+        return sendJson(res, 400, { success: false, error: 'Registered Email aur kam se kam 4 character ka Naya Password zaroori hai.' });
+      }
+
+      const cfg = getSaasConfig();
+      let otpVerified = false;
+      if (otp && String(otp).trim()) {
+        const otpHash = crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
+        let tokens = [];
+        try { tokens = JSON.parse(fs.readFileSync(SAAS_RESET_TOKENS_FILE, 'utf8')); } catch (e) {}
+        const idx = tokens.findIndex(tk => tk.email === cleanEmail && tk.role === targetRole && tk.otpHash === otpHash && tk.expiresAt > Date.now());
+        if (idx !== -1) {
+          otpVerified = true;
+          tokens.splice(idx, 1);
+          fs.writeFileSync(SAAS_RESET_TOKENS_FILE, JSON.stringify(tokens, null, 2), 'utf8');
+        }
+      }
+
+      if (targetRole === 'admin') {
+        const adminEmail = String(cfg.superAdminEmail || '').trim().toLowerCase();
+        const adminUser = String(cfg.superAdminUsername || '').trim().toLowerCase();
+        if (cleanEmail !== adminEmail && cleanEmail !== adminUser) {
+          return sendJson(res, 404, { success: false, error: 'SuperAdmin account nahi mila.' });
+        }
+        const pinInput = String(recoveryPin || '').trim();
+        const phoneDigits = String(phone || '').replace(/\D/g, '');
+        const cleanPhone10 = phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
+        const sellerDigits = String(cfg.sellerPhone || '').replace(/\D/g, '');
+        const seller10 = sellerDigits.length > 10 ? sellerDigits.slice(-10) : sellerDigits;
+        const pinOk = pinInput && cfg.superAdminPin && pinInput === String(cfg.superAdminPin);
+        const phoneOk = cleanPhone10 && seller10 && cleanPhone10 === seller10;
+
+        if (!otpVerified && !pinOk && !phoneOk) {
+          return sendJson(res, 401, { success: false, error: 'Galat OTP / Recovery PIN / Seller Mobile Number!' });
+        }
+        cfg.superAdminPasswordHash = hashPassword(String(newPassword));
+        saveSaasConfig(cfg);
+        return sendJson(res, 200, { success: true, message: '✅ SuperAdmin password reset ho gaya! Ab naye password se login karein.' });
+      }
+
+      const tenants = getTenants();
+      const tenant = tenants.find(t => !t.isDemo && (t.email || '').toLowerCase() === cleanEmail);
+      if (!tenant) {
+        return sendJson(res, 404, { success: false, error: 'Is Email par koi Gym account nahi mila.' });
+      }
+
+      const phoneDigits = String(phone || '').replace(/\D/g, '');
+      const cleanPhone10 = phoneDigits.length > 10 ? phoneDigits.slice(-10) : phoneDigits;
+      const tDigits = String(tenant.phone || '').replace(/\D/g, '');
+      const tLast10 = tDigits.length > 10 ? tDigits.slice(-10) : tDigits;
+      const phoneOk = cleanPhone10 && tLast10 && cleanPhone10 === tLast10;
+      const licenseOk = licenseKey && tenant.licenseKey && String(licenseKey).trim().toLowerCase() === tenant.licenseKey.toLowerCase();
+
+      if (!otpVerified && !phoneOk && !licenseOk) {
+        return sendJson(res, 401, { success: false, error: 'Galat OTP / Registered Mobile Number / License Key! Sahi details daalein.' });
+      }
+
+      tenant.passwordHash = hashPassword(String(newPassword));
+      saveTenants(tenants);
+      return sendJson(res, 200, {
+        success: true,
+        gymName: tenant.gymName,
+        email: tenant.email,
+        message: '✅ Password successfully reset ho gaya! Ab Email aur naye Password se login karein.'
+      });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
@@ -1301,19 +1477,22 @@ const server = http.createServer(async (req, res) => {
   // ------------------------------------------
   if (pathname === '/api/admin/login' && req.method === 'POST') {
     try {
-      const { username, password } = await readJsonBody(req);
+      const { email, username, identifier, password } = await readJsonBody(req);
       const cfg = getSaasConfig();
-      const validUser = username && (
-        String(username).trim().toLowerCase() === String(cfg.superAdminUsername).toLowerCase() ||
-        String(username).trim().toLowerCase() === 'admin'
+      const loginId = String(email || username || identifier || '').trim().toLowerCase();
+      const validUser = loginId && (
+        (cfg.superAdminEmail && loginId === String(cfg.superAdminEmail).trim().toLowerCase()) ||
+        loginId === String(cfg.superAdminUsername || '').trim().toLowerCase() ||
+        loginId === 'admin'
       );
       if (!validUser || !verifyPassword(password, cfg.superAdminPasswordHash)) {
-        return sendJson(res, 401, { success: false, error: 'Galat SuperAdmin Username ya Password!' });
+        return sendJson(res, 401, { success: false, error: 'Galat SuperAdmin Email / Username ya Password!' });
       }
 
       const token = createAuthToken({
         role: 'superadmin',
-        username: cfg.superAdminUsername
+        username: cfg.superAdminUsername,
+        email: cfg.superAdminEmail
       }, cfg.jwtSecret, 7);
 
       return sendJson(res, 200, {
@@ -1321,6 +1500,7 @@ const server = http.createServer(async (req, res) => {
         token,
         admin: {
           username: cfg.superAdminUsername,
+          email: cfg.superAdminEmail,
           sellerName: cfg.sellerName
         }
       });
@@ -1333,7 +1513,8 @@ const server = http.createServer(async (req, res) => {
     if (!verifyAdminRequest(req, parsedUrl)) return sendJson(res, 401, { success: false, error: 'Unauthorized SuperAdmin' });
 
     const cfg = getSaasConfig();
-    const { superAdminPasswordHash, jwtSecret, ...safeConfig } = cfg;
+    const { superAdminPasswordHash, jwtSecret, resendApiKey, ...safeConfig } = cfg;
+    safeConfig.emailResetConfigured = !!(process.env.RESEND_API_KEY || resendApiKey);
     const tenants = getTenants().map(t => {
       const members = getStoredMembers(t.gymId);
       const daysRemaining = getDaysDiff(t.expiryDate);
@@ -1380,7 +1561,7 @@ const server = http.createServer(async (req, res) => {
       const gymName = String(payload.gymName || '').trim();
       const ownerName = String(payload.ownerName || 'Gym Owner').trim();
       const phone = String(payload.phone || '').replace(/\D/g, '');
-      const email = String(payload.email || '').trim();
+      const email = String(payload.email || '').trim().toLowerCase();
       const city = String(payload.city || '').trim();
       const planType = payload.planType || 'Yearly';
       const durationDays = parseInt(payload.durationDays) || (planType === 'Trial' ? (cfg.trialDays || 7) : 365);
@@ -1388,6 +1569,9 @@ const server = http.createServer(async (req, res) => {
 
       if (!gymName || !phone) {
         return sendJson(res, 400, { success: false, error: 'Gym Name aur Phone Number required hain.' });
+      }
+      if (email && tenants.some(t => !t.isDemo && (t.email || '').toLowerCase() === email)) {
+        return sendJson(res, 400, { success: false, error: `Email "${email}" pehle se registered hai.` });
       }
 
       let username = String(payload.username || '').trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
@@ -1565,10 +1749,14 @@ const server = http.createServer(async (req, res) => {
         sellerUpi: payload.sellerUpi || current.sellerUpi,
         yearlyPrice: parseFloat(payload.yearlyPrice) || current.yearlyPrice,
         superAdminUsername: payload.superAdminUsername ? String(payload.superAdminUsername).trim().toLowerCase() : current.superAdminUsername,
+        superAdminEmail: payload.superAdminEmail ? String(payload.superAdminEmail).trim().toLowerCase() : current.superAdminEmail,
+        superAdminPin: payload.superAdminPin ? String(payload.superAdminPin).trim() : current.superAdminPin,
+        resendApiKey: payload.resendApiKey !== undefined ? String(payload.resendApiKey).trim() : current.resendApiKey,
         superAdminPasswordHash: payload.newPassword ? hashPassword(payload.newPassword) : current.superAdminPasswordHash
       };
       saveSaasConfig(updated);
-      const { superAdminPasswordHash, jwtSecret, ...safeConfig } = updated;
+      const { superAdminPasswordHash, jwtSecret, resendApiKey, ...safeConfig } = updated;
+      safeConfig.emailResetConfigured = !!(process.env.RESEND_API_KEY || resendApiKey);
       return sendJson(res, 200, { success: true, config: safeConfig });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });

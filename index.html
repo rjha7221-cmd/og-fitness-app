@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GymDesk | India's Smartest Gym CRM & Auto-WhatsApp Platform (₹4,000/Year)</title>
-  <meta name="description" content="GymDesk - All-in-One Gym Management CRM for Indian Gyms. QR Desk Standee Attendance, Automatic WhatsApp Expiry & Birthday Alerts, Fee Receipts, Diet Plans & Net Profit Tracker at ₹4,000/Year.">
+  <title>GymDesk | India's Smartest 3D Gym CRM &amp; Auto-WhatsApp Platform (₹4,000/Year)</title>
+  <meta name="description" content="GymDesk - All-in-One Gym Management CRM for Indian Gyms. QR Desk Standee Attendance, Walk-In Enquiries CRM, Automatic WhatsApp Expiry & Birthday Alerts, Pending Fee Recovery & Net Profit Tracker at ₹4,000/Year.">
 
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
@@ -16,6 +16,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -36,21 +37,78 @@
     }
   </script>
   <style>
-    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; overflow-x: hidden; }
     .btn-solar {
       background: linear-gradient(115deg, #FF8C42 0%, #FD630A 55%, #D44F02 100%);
       color: #fff;
-      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      transition: transform 0.2s ease, box-shadow 0.25s ease, opacity 0.2s ease;
     }
     .btn-solar:hover {
-      opacity: 0.96;
-      box-shadow: 0 10px 25px -5px rgba(253, 99, 10, 0.45);
-      transform: translateY(-1px);
+      opacity: 0.97;
+      box-shadow: 0 14px 30px -6px rgba(253, 99, 10, 0.55);
+      transform: translateY(-2px);
     }
     .hero-grid-bg {
       background-image: radial-gradient(rgba(253, 99, 10, 0.14) 1px, transparent 1px);
       background-size: 28px 28px;
     }
+
+    /* True 3D Depth & Floating Animations */
+    .perspective-scene {
+      perspective: 1300px;
+    }
+    .preserve-3d {
+      transform-style: preserve-3d;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .depth-layer-1 { transform: translateZ(24px); }
+    .depth-layer-2 { transform: translateZ(48px); }
+    .depth-layer-3 { transform: translateZ(68px); }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px) translateZ(48px); }
+      50% { transform: translateY(-10px) translateZ(56px); }
+    }
+    @keyframes floatYReverse {
+      0%, 100% { transform: translateY(0px) translateZ(64px); }
+      50% { transform: translateY(9px) translateZ(72px); }
+    }
+    @keyframes gradientShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    .float-badge-a { animation: floatY 4.5s ease-in-out infinite; }
+    .float-badge-b { animation: floatYReverse 5.2s ease-in-out infinite; }
+    .animated-gradient-text {
+      background-size: 200% auto;
+      animation: gradientShift 4s ease infinite;
+    }
+
+    /* Interactive 3D Hover Cards */
+    .card-3d {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.25s ease;
+      transform-style: preserve-3d;
+    }
+    .card-3d:hover {
+      transform: translateY(-6px) rotateX(2deg) rotateY(-2deg);
+      box-shadow: 0 22px 45px -15px rgba(15, 23, 42, 0.14);
+    }
+
+    /* Scroll Reveal Animations */
+    .reveal {
+      opacity: 0;
+      transform: translateY(26px) scale(0.98);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    .reveal-delay-1 { transition-delay: 0.08s; }
+    .reveal-delay-2 { transition-delay: 0.16s; }
+    .reveal-delay-3 { transition-delay: 0.24s; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased selection:bg-orange-500 selection:text-white">
@@ -66,134 +124,173 @@
         </div>
       </a>
 
-      <nav class="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
+      <nav class="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600">
+        <a href="#showcase" class="hover:text-orange-600 transition">3D Preview</a>
         <a href="#features" class="hover:text-orange-600 transition">Features</a>
-        <a href="#how-it-works" class="hover:text-orange-600 transition">How It Works</a>
+        <a href="#roi-calculator" class="hover:text-orange-600 transition">Profit Calculator</a>
         <a href="#pricing" class="hover:text-orange-600 transition">Pricing (₹4,000/yr)</a>
         <a href="#faq" class="hover:text-orange-600 transition">FAQ</a>
       </nav>
 
       <div class="flex items-center gap-2.5">
-        <a href="/login.html" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
+        <a href="/login.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
           <i class="fa-solid fa-right-to-bracket text-orange-600"></i>
-          <span>Login (CRM / Admin)</span>
+          <span>Login</span>
         </a>
         <button onclick="openLeadModal('7-Day Free Trial')" class="btn-solar px-4 py-2 rounded-xl text-xs font-bold shadow-sm flex items-center gap-1.5">
-          <span>Start 7-Day Free Trial</span>
+          <span>7-Day Free Trial</span>
           <i class="fa-solid fa-arrow-right text-[10px]"></i>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Hero Section -->
+  <!-- 3D WebGL Hero Section -->
   <section class="relative overflow-hidden bg-slate-950 text-white pt-14 pb-20 lg:pt-20 lg:pb-24 hero-grid-bg">
+    <!-- Three.js Live 3D Particle & Kinetic Geometry Canvas -->
+    <canvas id="hero-3d-canvas" class="absolute inset-0 w-full h-full pointer-events-none opacity-80"></canvas>
+
+    <!-- Soft ambient glow -->
     <div class="absolute -top-28 -right-28 w-96 h-96 bg-orange-500/20 rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute -bottom-28 -left-28 w-96 h-96 bg-amber-500/15 rounded-full blur-3xl pointer-events-none"></div>
 
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
       <!-- Left Copy -->
       <div class="lg:col-span-6 space-y-6 text-center lg:text-left">
-        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-bold">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-bold backdrop-blur-sm">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
           <span>Built for Indian Gyms &bull; Zero Hardware Needed</span>
         </div>
 
-        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12]">
-          Apne Gym Ko Chalayein <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-300">Autopilot Par</span> — Sirf ₹4,000/Year Me
+        <h1 class="text-3xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight leading-[1.1]">
+          Apne Gym Ko Chalayein <span class="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 via-amber-300 to-orange-500 animated-gradient-text">3D Autopilot</span> Par — ₹4,000/Yr
         </h1>
 
         <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-xl mx-auto lg:mx-0">
-          Register aur Excel ki jhanjhat khatam! <b>GymDesk</b> deta hai QR Table Standee Attendance, Automatic 2-Day Expiry &amp; Birthday WhatsApp Alerts, 1-Click Fee Receipts, Diet Plans aur Real Net Profit Tracker — mobile aur laptop dono par.
+          Register aur Excel ki jhanjhat khatam! <b>GymDesk</b> deta hai QR Reception Standee Attendance, Walk-In Enquiries Pipeline, Auto 2-Day Expiry &amp; Birthday WhatsApp Alerts, Udhaari Fee Recovery aur Real Net Profit Tracker — sab kuch ek hi app me.
         </p>
 
         <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-1">
           <button onclick="openLeadModal('7-Day Free Trial')" class="w-full sm:w-auto btn-solar px-6 py-3.5 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-orange-500/25">
             <i class="fa-solid fa-rocket"></i>
-            <span>Start 7-Day Free Trial</span>
+            <span>Start 7-Day Free Trial (Instant)</span>
           </button>
-          <a href="/login.html" class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-white/10 hover:bg-white/15 text-white border border-white/15 flex items-center justify-center gap-2 transition">
-            <i class="fa-solid fa-right-to-bracket text-orange-400"></i>
-            <span>Login (Owner / Admin)</span>
+          <a href="/login.html" class="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-sm bg-white/10 hover:bg-white/15 text-white border border-white/15 backdrop-blur-sm flex items-center justify-center gap-2 transition">
+            <i class="fa-solid fa-envelope text-orange-400"></i>
+            <span>Email Login (Owner / Admin)</span>
           </a>
         </div>
 
-        <div class="pt-3 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-slate-400 font-medium">
-          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Unlimited Members</span>
-          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> No Biometric Machine Needed</span>
-          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> ₹333/mo Effective Cost</span>
+        <div class="pt-3 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-slate-300 font-medium">
+          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Instant Self-Signup (7d Free)</span>
+          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> No Biometric Machine</span>
+          <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> ₹333/mo Flat Cost</span>
         </div>
       </div>
 
-      <!-- Right Live Preview Card -->
-      <div class="lg:col-span-6">
-        <div class="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 shadow-2xl border border-slate-200/80 space-y-4">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div class="flex items-center gap-2.5">
-              <img src="icon.svg" alt="GymDesk" class="w-8 h-8 rounded-lg">
-              <div>
-                <div class="text-sm font-extrabold text-slate-900 leading-none">GymDesk Owner Dashboard</div>
-                <div class="text-[10px] text-emerald-600 font-bold mt-0.5 flex items-center gap-1">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> Live Sync Active
-                </div>
-              </div>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">₹4,000/Year Pro</span>
-          </div>
+      <!-- Right Interactive 3D Tilt Visual Showcase -->
+      <div class="lg:col-span-6 perspective-scene">
+        <div id="hero-3d-card" class="preserve-3d relative mx-auto max-w-lg rounded-3xl p-2 bg-gradient-to-br from-orange-500/30 via-white/10 to-slate-800/40 border border-white/15 shadow-[0_30px_70px_-15px_rgba(249,115,22,0.35)] backdrop-blur-md">
+          <div class="relative rounded-2xl overflow-hidden bg-slate-900">
+            <img src="assets/hero-3d-gym.jpg" alt="GymDesk 3D Isometric CRM Dashboard Showcase" class="w-full h-auto object-cover rounded-2xl">
+            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-transparent to-transparent pointer-events-none"></div>
 
-          <!-- Mock KPI Row -->
-          <div class="grid grid-cols-3 gap-3">
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <div class="text-[10px] text-slate-500 font-semibold">Monthly Revenue</div>
-              <div class="text-lg sm:text-xl font-black text-emerald-700 font-mono mt-0.5">₹1,48,500</div>
-              <div class="text-[10px] text-emerald-600 font-bold">+18% vs last mo</div>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <div class="text-[10px] text-slate-500 font-semibold">On Gym Floor</div>
-              <div class="text-lg sm:text-xl font-black text-orange-600 font-mono mt-0.5">34 Live</div>
-              <div class="text-[10px] text-slate-400">Auto-checkout 90m</div>
-            </div>
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-              <div class="text-[10px] text-slate-500 font-semibold">Expiring (2d)</div>
-              <div class="text-lg sm:text-xl font-black text-amber-600 font-mono mt-0.5">7 Alerts</div>
-              <div class="text-[10px] text-emerald-600 font-bold">Auto WhatsApp On</div>
+            <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 text-xs">
+              <div class="px-3 py-1.5 rounded-xl bg-slate-950/80 border border-white/15 backdrop-blur-md">
+                <span class="text-slate-400 text-[10px] block">Live CRM Engine</span>
+                <span class="font-bold text-white">Real-Time Sync Active</span>
+              </div>
+              <button onclick="openLeadModal('7-Day Free Trial')" class="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-lg transition">
+                Try Free 7 Days &rarr;
+              </button>
             </div>
           </div>
 
-          <!-- Mock Automation Feed -->
-          <div class="space-y-2 pt-1">
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between text-xs">
-              <div class="flex items-center gap-2.5">
-                <i class="fa-brands fa-whatsapp text-emerald-600 text-base"></i>
-                <div>
-                  <div class="font-bold text-slate-900">Rahul Sharma • 2-Day Expiry Alert Sent</div>
-                  <div class="text-[10px] text-slate-500">Sent automatically at 09:00 AM via GymDesk</div>
-                </div>
-              </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Delivered</span>
+          <!-- 3D Floating Depth Badge 1 (Top Right) -->
+          <div class="hidden sm:flex float-badge-a absolute -top-5 -right-4 items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-emerald-400/40 shadow-2xl backdrop-blur-md">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <div>
+              <div class="text-[10px] text-slate-400 font-semibold">Auto Expiry Alert</div>
+              <div class="text-xs font-extrabold text-emerald-400">2-Day WhatsApp Sent ✓</div>
             </div>
+          </div>
 
-            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex items-center justify-between text-xs">
-              <div class="flex items-center gap-2.5">
-                <i class="fa-solid fa-user-clock text-amber-600 text-sm"></i>
-                <div>
-                  <div class="font-bold text-slate-900">Amit Verma • 6 Din Se Absent Alert</div>
-                  <div class="text-[10px] text-slate-500">Drop-out prevention nudge ready</div>
-                </div>
-              </div>
-              <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500 text-white">1-Click Nudge</span>
+          <!-- 3D Floating Depth Badge 2 (Bottom Left) -->
+          <div class="hidden sm:flex float-badge-b absolute -bottom-5 -left-5 items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-slate-900 border border-orange-200 shadow-2xl">
+            <div class="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-sm">
+              <i class="fa-solid fa-indian-rupee-sign"></i>
             </div>
+            <div>
+              <div class="text-[10px] text-slate-500 font-semibold">Pending Udhaari Recovery</div>
+              <div class="text-xs font-extrabold text-slate-900 font-mono">1-Click Collect &amp; Remind</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
-              <div class="flex items-center gap-2.5">
-                <i class="fa-solid fa-qrcode text-orange-600 text-base"></i>
-                <div>
-                  <div class="font-bold text-slate-900">Priya Patel Punched In via Desk QR</div>
-                  <div class="text-[10px] text-slate-500">07:15 AM &bull; 3 Months Strength Plan</div>
-                </div>
-              </div>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700">On Floor</span>
-            </div>
+  <!-- Animated KPI Trust Strip -->
+  <section class="bg-white border-b border-slate-200 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+      <div class="reveal">
+        <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono"><span class="counter" data-target="4000" data-prefix="₹">₹0</span><span class="text-sm font-bold text-orange-600">/yr</span></div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">All Features Included</div>
+      </div>
+      <div class="reveal reveal-delay-1">
+        <div class="text-2xl sm:text-3xl font-black text-emerald-600 font-mono"><span class="counter" data-target="2" data-suffix="x">0x</span></div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Faster Fee Renewals</div>
+      </div>
+      <div class="reveal reveal-delay-2">
+        <div class="text-2xl sm:text-3xl font-black text-orange-600 font-mono"><span class="counter" data-target="30" data-suffix="s">0s</span></div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Self-Serve Account Setup</div>
+      </div>
+      <div class="reveal reveal-delay-3">
+        <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono"><span class="counter" data-target="100" data-suffix="%">0%</span></div>
+        <div class="text-xs font-semibold text-slate-500 mt-1">Zero Biometric Hardware</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Photo & 3D Product Showcase -->
+  <section id="showcase" class="py-16 sm:py-20 bg-slate-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+      <div class="text-center max-w-2xl mx-auto space-y-2 reveal">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">Visual Product Tour</span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900">Dekhein GymDesk Aapke Reception Par Kaise Kaam Karta Hai</h2>
+        <p class="text-sm text-slate-500">Niche tabs par click karke har real-world workflow photo aur 3D preview dekhein.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center gap-2.5 reveal">
+        <button onclick="switchShowcaseTab('standee')" id="show-tab-standee" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition">
+          <i class="fa-solid fa-qrcode mr-1.5 text-orange-400"></i> 1. Reception QR Standee
+        </button>
+        <button onclick="switchShowcaseTab('whatsapp')" id="show-tab-whatsapp" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-orange-300 transition">
+          <i class="fa-brands fa-whatsapp mr-1.5 text-emerald-600"></i> 2. Auto WhatsApp Automation
+        </button>
+        <button onclick="switchShowcaseTab('analytics')" id="show-tab-analytics" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-orange-300 transition">
+          <i class="fa-solid fa-chart-line mr-1.5 text-orange-600"></i> 3. Revenue, Dues &amp; Privacy Lock
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center reveal">
+        <div class="lg:col-span-6 bg-slate-950 p-4 sm:p-6 h-full flex items-center justify-center">
+          <img id="showcase-img" src="assets/qr-standee-photo.jpg" alt="GymDesk Reception QR Standee" class="w-full max-h-[380px] object-cover rounded-2xl shadow-2xl transition duration-500">
+        </div>
+        <div class="lg:col-span-6 p-6 sm:p-10 space-y-5">
+          <span id="showcase-pill" class="inline-flex px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-orange-100 text-orange-700">Zero Hardware Attendance</span>
+          <h3 id="showcase-title" class="text-2xl sm:text-3xl font-extrabold text-slate-900">Counter Par QR Standee Rakhein — ₹15,000 Ka Biometric Bachayein</h3>
+          <p id="showcase-desc" class="text-sm text-slate-600 leading-relaxed">Member reception desk par aakar apne phone ke camera se QR scan karta hai, apna naam tap karta hai aur 2 second me live attendance mark ho jati hai. Expired member ko screen par turant lal warning dikhti hai!</p>
+          <ul id="showcase-points" class="space-y-2.5 text-xs font-semibold text-slate-700">
+            <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Live Reception Floor Monitor — abhi kitne members gym ke andar hain</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> 90-Minute Auto-Checkout timer taaki floor count accurate rahe</li>
+            <li class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Har gym ka apna isolated QR link (members ka phone number secret rehta hai)</li>
+          </ul>
+          <div class="pt-2">
+            <button onclick="openLeadModal('7-Day Free Trial')" class="btn-solar px-5 py-3 rounded-xl text-xs font-bold inline-flex items-center gap-2 shadow-sm">
+              <span>Test In Your Gym Free (7 Days)</span>
+              <i class="fa-solid fa-arrow-right text-[10px]"></i>
+            </button>
           </div>
         </div>
       </div>
@@ -201,105 +298,238 @@
   </section>
 
   <!-- ROI Callout Strip -->
-  <section class="bg-gradient-to-r from-orange-600 to-amber-500 text-white py-5 px-4">
+  <section class="bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 text-white py-5 px-4">
     <div class="max-w-5xl mx-auto text-center flex flex-col sm:flex-row items-center justify-center gap-3">
-      <i class="fa-solid fa-sack-dollar text-2xl text-amber-200"></i>
+      <i class="fa-solid fa-sack-dollar text-2xl text-amber-200 animate-bounce"></i>
       <p class="text-sm sm:text-base font-bold">
         "Sirf 2 dropout members ko wapas gym laane par aapke poore saal ke software (₹4,000) ka paisa 100% vasool ho jata hai!"
       </p>
     </div>
   </section>
 
-  <!-- Features Grid -->
+  <!-- Complete Features Bento Grid (9 Pro Modules with 3D Hover Cards) -->
   <section id="features" class="py-16 sm:py-20 bg-white">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-      <div class="text-center max-w-2xl mx-auto space-y-2">
+      <div class="text-center max-w-2xl mx-auto space-y-2 reveal">
         <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">Everything Included</span>
-        <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900">Har Gym Owner Ki Zaroorat — Ek Hi App Me</h2>
-        <p class="text-sm text-slate-500">Koi extra plugin nahi, koi mehenga biometric hardware nahi. Sirf aapka phone/laptop aur ek printed QR standee.</p>
+        <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900">Har Gym Owner Ki Zaroorat — 9 Pro Modules Ek App Me</h2>
+        <p class="text-sm text-slate-500">Koi extra plugin nahi, koi per-member charge nahi. Sab kuch aapke phone aur laptop par.</p>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <!-- Feature 1 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-orange-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg">
-            <i class="fa-solid fa-qrcode"></i>
-          </div>
+        <div class="card-3d reveal p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-orange-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center text-lg"><i class="fa-solid fa-qrcode"></i></div>
           <h3 class="text-base font-bold text-slate-900">Reception QR Standee Punch</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Counter par standee QR lagayein. Member apne phone se scan karke naam select karega aur turant Check-In ho jayega. Auto-checkout timer (90 min) built-in hai.</p>
+          <p class="text-xs text-slate-600 leading-relaxed">Counter par printable QR standee lagayein. Member apne phone se scan karke Check-In karega aur 90-min auto-checkout bhi built-in hai.</p>
         </div>
 
-        <!-- Feature 2 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-lg">
-            <i class="fa-brands fa-whatsapp"></i>
-          </div>
+        <div class="card-3d reveal reveal-delay-1 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-lg"><i class="fa-brands fa-whatsapp"></i></div>
           <h3 class="text-base font-bold text-slate-900">Auto 2-Day Expiry &amp; Birthday Engine</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Roz subah server apne aap check karta hai kiski fees 2 din me expire ho rahi hai aur kiska birthday hai — 1-click aur automated WhatsApp alerts!</p>
+          <p class="text-xs text-slate-600 leading-relaxed">Har subah server check karta hai kiski fees 2 din me expire ho rahi hai aur kiska birthday hai — instant automated aur 1-click WhatsApp alerts.</p>
         </div>
 
-        <!-- Feature 3 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-amber-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg">
-            <i class="fa-solid fa-receipt"></i>
-          </div>
-          <h3 class="text-base font-bold text-slate-900">1-Click WhatsApp Fee Bills &amp; ID Cards</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Admission karte hi aapke gym ke naam ka branded WhatsApp Fee Receipt aur QR Member Pass ban jata hai. Thermal/A4 print bhi supported hai.</p>
+        <div class="card-3d reveal reveal-delay-2 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-rose-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg"><i class="fa-solid fa-hand-holding-dollar"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Pending Fee Dues (Udhaari Recovery)</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Jin members ne aadhi fees di hai unki list Dashboard par top me dikhti hai — 1-click me WhatsApp reminder aur balance fee collect karein.</p>
         </div>
 
-        <!-- Feature 4 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-rose-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg">
-            <i class="fa-solid fa-user-clock"></i>
-          </div>
+        <div class="card-3d reveal p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-sky-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg"><i class="fa-solid fa-user-plus"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Walk-In Enquiries CRM Pipeline</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Gym dekhne aane wale har visitor ka number, goal aur follow-up date save karein. 1-click me <b>Convert to Member</b> karke admission banayein.</p>
+        </div>
+
+        <div class="card-3d reveal reveal-delay-1 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-amber-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg"><i class="fa-solid fa-arrows-rotate"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Instant Renewals &amp; Payment Ledger</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Har Admission, Renewal aur Due collection date-wise ledger me record hoti hai taaki Monthly Revenue aur Daily Cash Closing bilkul sahi rahe.</p>
+        </div>
+
+        <div class="card-3d reveal reveal-delay-2 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-lg"><i class="fa-solid fa-file-import"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Kharcha Voice Entry &amp; CSV/PDF Import</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Rent, bijli aur salary ko Mic par bol kar likhein, ya seedha bank CSV/PDF statement bulk import karke real Net Profit % dekhein.</p>
+        </div>
+
+        <div class="card-3d reveal p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-slate-400 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-slate-200 text-slate-800 flex items-center justify-center text-lg"><i class="fa-solid fa-user-shield"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Staff vs Owner Privacy Lock PIN</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Agar reception par trainer/staff computer chalate hain to PIN lagayein — aapki Expenses, Profit aur Daily Reports staff se locked rahengi.</p>
+        </div>
+
+        <div class="card-3d reveal reveal-delay-1 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-rose-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center text-lg"><i class="fa-solid fa-user-clock"></i></div>
           <h3 class="text-base font-bold text-slate-900">5-Day Absentee Drop-Out Watchdog</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Jo active member pichle 5+ din se gym nahi aaya, dashboard turant alert dikhata hai taaki aap 1-click motivational message bhejkar retention badha sakein.</p>
+          <p class="text-xs text-slate-600 leading-relaxed">Jo active member 5+ din se gym nahi aaya uska alert dashboard par dikhta hai — 1-click motivation bhejkar membership renewal bachayein.</p>
         </div>
 
-        <!-- Feature 5 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-sky-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center text-lg">
-            <i class="fa-solid fa-apple-whole"></i>
+        <div class="card-3d reveal reveal-delay-2 p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-emerald-300 space-y-3">
+          <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg"><i class="fa-solid fa-apple-whole"></i></div>
+          <h3 class="text-base font-bold text-slate-900">Diet, Workout &amp; Branded QR ID Pass</h3>
+          <p class="text-xs text-slate-600 leading-relaxed">Indian Fat Loss &amp; Bulking diets + 1-click WhatsApp Fee Bills aur gym ke logo wala digital QR Member Card turant share karein.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Yearly ROI Profit Calculator -->
+  <section id="roi-calculator" class="py-16 bg-slate-950 text-white relative overflow-hidden">
+    <div class="absolute inset-0 hero-grid-bg opacity-40 pointer-events-none"></div>
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div class="lg:col-span-6 space-y-4 reveal">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400">Live ROI Calculator</span>
+        <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight">Dekhein GymDesk Aapke Gym Ko Har Saal Kitna Extra Kamakar Dega</h2>
+        <p class="text-sm text-slate-300">Auto expiry alerts aur absentee recovery se average gyms har mahine kam se kam 4% extra renewals bachate hain.</p>
+
+        <div class="space-y-4 pt-2 bg-white/5 border border-white/10 p-5 rounded-2xl">
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span>Active Gym Members</span>
+              <span id="roi-members-val" class="text-orange-400 font-mono">150 Members</span>
+            </div>
+            <input type="range" id="roi-members-slider" min="30" max="600" step="10" value="150" oninput="updateRoiCalc()" class="w-full accent-orange-500 cursor-pointer">
           </div>
-          <h3 class="text-base font-bold text-slate-900">Diet &amp; Workout Plan Generator</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Indian Fat Loss Diet, High-Protein Bulking, 3-Day Beginner aur 6-Day PPL Athlete Splits — kisi bhi member ko 1-click me WhatsApp ya Print karein.</p>
+
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span>Average Monthly Fee (₹)</span>
+              <span id="roi-fee-val" class="text-emerald-400 font-mono">₹1,200 / mo</span>
+            </div>
+            <input type="range" id="roi-fee-slider" min="500" max="3500" step="100" value="1200" oninput="updateRoiCalc()" class="w-full accent-emerald-500 cursor-pointer">
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-6 reveal reveal-delay-1">
+        <div class="bg-white text-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl border-2 border-orange-500/70 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Estimated Yearly Gain</span>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[11px]">ROI Guaranteed</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+              <div class="text-[11px] font-semibold text-emerald-800">Saved Renewals / Yr</div>
+              <div id="roi-saved-annual" class="text-2xl sm:text-3xl font-black text-emerald-700 font-mono mt-1">₹86,400</div>
+            </div>
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="text-[11px] font-semibold text-slate-500">GymDesk Software Cost</div>
+              <div class="text-2xl sm:text-3xl font-black text-slate-900 font-mono mt-1">₹4,000</div>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-gradient-to-r from-orange-50 to-amber-50 border border-orange-200 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-slate-700">Aapka Net Extra Profit</div>
+              <div class="text-[11px] text-slate-500">Udhaari recovery + dropout retention se</div>
+            </div>
+            <div id="roi-net-profit" class="text-2xl sm:text-3xl font-black text-orange-600 font-mono">₹82,400</div>
+          </div>
+
+          <button onclick="openLeadModal('7-Day Free Trial')" class="w-full btn-solar py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-md">
+            Start 7-Day Free Trial &amp; Save Renewals &rarr;
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Register/Excel vs GymDesk Comparison -->
+  <section class="py-16 bg-white border-b border-slate-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
+      <div class="text-center space-y-2 reveal">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">Smart Upgrade</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Purana Register / Excel vs GymDesk Pro</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="p-6 rounded-3xl bg-rose-50/60 border border-rose-200 space-y-3 reveal">
+          <h3 class="text-base font-extrabold text-rose-800 flex items-center gap-2"><i class="fa-solid fa-circle-xmark"></i> Purana Register / Biometric</h3>
+          <ul class="space-y-2.5 text-xs text-slate-700 font-medium">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-rose-500 mt-0.5"></i> Expired members chupchap gym aate rehte hain, loss hota hai</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-rose-500 mt-0.5"></i> Udhaari (pending fees) ka hisaab bhool jaate hain</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-rose-500 mt-0.5"></i> Reception staff saari kamai aur expenses dekh sakta hai</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-xmark text-rose-500 mt-0.5"></i> Biometric machine me ₹15,000+ kharcha aur fingerprint fail</li>
+          </ul>
         </div>
 
-        <!-- Feature 6 -->
-        <div class="p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-300 transition space-y-3">
-          <div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center text-lg">
-            <i class="fa-solid fa-wallet"></i>
-          </div>
-          <h3 class="text-base font-bold text-slate-900">Kharcha, Net Profit &amp; CSV/PDF Import</h3>
-          <p class="text-xs text-slate-600 leading-relaxed">Rent, bijli aur trainer salary track karein. Bol kar (Voice Mic), likh kar, ya bank PDF/CSV statement import karke asli Net Profit % dekhein!</p>
+        <div class="p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-400 space-y-3 reveal reveal-delay-1 shadow-lg">
+          <h3 class="text-base font-extrabold text-emerald-900 flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-600"></i> GymDesk Pro CRM (₹4,000/yr)</h3>
+          <ul class="space-y-2.5 text-xs text-slate-800 font-semibold">
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i> QR Standee scan karte hi expiry check + auto WhatsApp reminders</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i> Dedicated Udhaari Recovery card + 1-click payment collection</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i> Owner Privacy Lock PIN — staff sirf attendance &amp; admission dekhega</li>
+            <li class="flex items-start gap-2"><i class="fa-solid fa-check text-emerald-600 mt-0.5"></i> Zero hardware cost — mobile, tablet aur laptop par live sync</li>
+          </ul>
         </div>
       </div>
     </div>
   </section>
 
   <!-- How It Works -->
-  <section id="how-it-works" class="py-16 bg-slate-50 border-y border-slate-200">
+  <section id="how-it-works" class="py-16 bg-slate-50 border-b border-slate-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-      <div class="text-center max-w-xl mx-auto space-y-2">
-        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">5-Minute Setup</span>
+      <div class="text-center max-w-xl mx-auto space-y-2 reveal">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">30-Second Self Setup</span>
         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Kaise Shuru Karein?</h2>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <span class="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">1</span>
-          <h3 class="font-bold text-slate-900 text-base pt-1">Apna Account Banayein (Instant!)</h3>
-          <p class="text-xs text-slate-500 leading-relaxed">7-Day Free Trial khud 30 seconds me start karein ya ₹4,000/Year plan khareedkar apna Gym ID paayein.</p>
+        <div class="card-3d reveal bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+          <span class="w-9 h-9 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">1</span>
+          <h3 class="font-bold text-slate-900 text-base pt-1">Email Se 7-Day Free Trial Banayein</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">Website se apna Email, Mobile aur Password daalkar turant trial account create karein — kisi approval ka wait nahi.</p>
         </div>
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <span class="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">2</span>
-          <h3 class="font-bold text-slate-900 text-base pt-1">Apne Gym Ka Naam &amp; Plans Set Karein</h3>
-          <p class="text-xs text-slate-500 leading-relaxed">Settings me apna Gym Name, Address, Logo Photo, UPI ID aur 1M/3M/6M/12M fees daalein.</p>
+        <div class="card-3d reveal reveal-delay-1 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+          <span class="w-9 h-9 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">2</span>
+          <h3 class="font-bold text-slate-900 text-base pt-1">Gym Branding &amp; Plans Set Karein</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">Settings me apna Gym Name, Address, Logo Photo, UPI ID, Privacy PIN aur 1M/3M/6M/12M fees daalein.</p>
         </div>
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-          <span class="w-8 h-8 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">3</span>
-          <h3 class="font-bold text-slate-900 text-base pt-1">Standee QR Print Karein &amp; Relax!</h3>
-          <p class="text-xs text-slate-500 leading-relaxed">Aapka Gym 100% digital! Members khud punch karenge aur WhatsApp alerts apne aap jayenge.</p>
+        <div class="card-3d reveal reveal-delay-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-2">
+          <span class="w-9 h-9 rounded-full bg-orange-600 text-white font-black text-sm flex items-center justify-center">3</span>
+          <h3 class="font-bold text-slate-900 text-base pt-1">QR Standee Print Karein &amp; Relax!</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">Aapka Gym 100% digital! Members khud check-in karenge aur renewals time par aate rahenge.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Gym Owner Testimonials -->
+  <section class="py-16 bg-white">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+      <div class="text-center space-y-2 reveal">
+        <span class="text-xs font-extrabold uppercase tracking-widest text-orange-600">Trusted Across India</span>
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Gym Owners Kya Kehte Hain?</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="card-3d reveal p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-amber-400 text-xs flex gap-1"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div>
+          <p class="text-xs text-slate-600 leading-relaxed">"Pehle har mahine 15-20 members ki fees bina maange atki rehti thi. GymDesk ke Pending Dues aur 2-day WhatsApp alert se hamari collection 35% badh gayi."</p>
+          <div class="pt-2 border-t border-slate-200">
+            <div class="text-xs font-bold text-slate-900">Vikram Singh Rathore</div>
+            <div class="text-[11px] text-slate-500">Iron Core Arena &bull; Indore</div>
+          </div>
+        </div>
+
+        <div class="card-3d reveal reveal-delay-1 p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-amber-400 text-xs flex gap-1"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div>
+          <p class="text-xs text-slate-600 leading-relaxed">"Staff Privacy PIN feature sabse best laga! Trainer reception par admission karta hai par meri monthly profit aur salary expenses bilkul locked rehti hain."</p>
+          <div class="pt-2 border-t border-slate-200">
+            <div class="text-xs font-bold text-slate-900">Sandeep Deshmukh</div>
+            <div class="text-[11px] text-slate-500">Titan Barbell Club &bull; Pune</div>
+          </div>
+        </div>
+
+        <div class="card-3d reveal reveal-delay-2 p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="text-amber-400 text-xs flex gap-1"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></div>
+          <p class="text-xs text-slate-600 leading-relaxed">"₹4,000 saal bhar ke liye itna clean software aur QR standee system kisi aur platform par nahi milta. 2 minute me mobile par chal gaya."</p>
+          <div class="pt-2 border-t border-slate-200">
+            <div class="text-xs font-bold text-slate-900">Manoj Sharma</div>
+            <div class="text-[11px] text-slate-500">FitZone Fitness &bull; Jaipur</div>
+          </div>
         </div>
       </div>
     </div>
@@ -309,14 +539,14 @@
   <section id="pricing" class="py-16 sm:py-24 bg-slate-950 text-white relative overflow-hidden">
     <div class="absolute inset-0 hero-grid-bg opacity-50 pointer-events-none"></div>
     <div class="max-w-4xl mx-auto px-4 sm:px-6 relative z-10 space-y-10">
-      <div class="text-center space-y-2">
+      <div class="text-center space-y-2 reveal">
         <span class="text-xs font-extrabold uppercase tracking-widest text-orange-400">Simple &amp; Honest Pricing</span>
         <h2 class="text-3xl sm:text-4xl font-extrabold">Ek Plan — Sab Kuch Included</h2>
-        <p class="text-sm text-slate-400">Koi per-member charges nahi. Koi hidden renewal fees nahi.</p>
+        <p class="text-sm text-slate-400">7 din free test karein, pasand aaye to ₹4,000/Year me full year chalayein.</p>
       </div>
 
       <!-- Main Yearly Plan Card -->
-      <div class="bg-white text-slate-900 rounded-3xl p-6 sm:p-10 shadow-2xl border-4 border-orange-500 relative">
+      <div class="reveal bg-white text-slate-900 rounded-3xl p-6 sm:p-10 shadow-2xl border-4 border-orange-500 relative">
         <div class="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white text-xs font-extrabold uppercase tracking-wider shadow-md whitespace-nowrap">
           🔥 Best Value • All-In-One Yearly License
         </div>
@@ -338,8 +568,8 @@
                 <i class="fa-solid fa-crown"></i>
                 <span>Buy Yearly License (₹4,000)</span>
               </button>
-              <button onclick="openLeadModal('7-Day Free Trial')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-                Ya 7-Day Free Trial Khud Banayein
+              <button onclick="openLeadModal('7-Day Free Trial')" class="w-full py-2.5 rounded-xl font-bold text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition">
+                Start 7-Day Free Trial Now (₹0)
               </button>
             </div>
           </div>
@@ -348,15 +578,15 @@
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Unlimited Gym Members</div>
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> QR Reception Standee System</div>
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Auto 2-Day Expiry WhatsApp</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Auto Birthday Wish Engine</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> 1-Click WhatsApp Fee Receipts</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Walk-In Enquiries CRM</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Pending Fee Dues Recovery</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Staff vs Owner Privacy PIN</div>
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> 5-Day Absentee Alert Desk</div>
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Diet &amp; Workout Plan Sender</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Expenses &amp; Net Profit Tracker</div>
             <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> CSV &amp; PDF Statement Import</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Clean A4 PDF &amp; Excel Export</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Custom Gym Branding &amp; Logo</div>
-            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Mobile + Laptop PWA App</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Branded WhatsApp Receipts</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Custom Gym Logo &amp; Branding</div>
+            <div class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> Mobile + Laptop Cloud Sync</div>
           </div>
         </div>
       </div>
@@ -366,26 +596,26 @@
   <!-- FAQ Section -->
   <section id="faq" class="py-16 bg-white">
     <div class="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-      <div class="text-center space-y-2">
+      <div class="text-center space-y-2 reveal">
         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900">Aam Sawaal (FAQ)</h2>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
-        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-          <h4 class="font-bold text-slate-900">Kya mujhe computer ya biometric kharidna padega?</h4>
-          <p class="text-slate-600 text-xs leading-relaxed">Nahi! GymDesk aapke maujooda Android/iPhone ya laptop par chalta hai. Attendance ke liye bas counter par QR standee print karke rakhna hai.</p>
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 reveal">
+          <h4 class="font-bold text-slate-900">7-Day Free Trial kaise start hoga?</h4>
+          <p class="text-slate-600 text-xs leading-relaxed">"Start 7-Day Free Trial" par click karein, apna Gym Name, Email aur Password daalein — turant aapka account ban jayega. 7 din baad trial apne aap expire ho jayega.</p>
         </div>
-        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 reveal reveal-delay-1">
+          <h4 class="font-bold text-slate-900">Agar main apna Password bhool jaun to?</h4>
+          <p class="text-slate-600 text-xs leading-relaxed">Login page par "Forgot Password?" option diya gaya hai — apna registered Email aur Mobile/License verify karke 30 seconds me naya password set karein.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 reveal">
+          <h4 class="font-bold text-slate-900">Kya mujhe biometric machine kharidna padega?</h4>
+          <p class="text-slate-600 text-xs leading-relaxed">Nahi! GymDesk aapke Android/iPhone ya laptop par chalta hai. Attendance ke liye bas counter par QR standee print karke rakhna hai.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 reveal reveal-delay-1">
           <h4 class="font-bold text-slate-900">Kya mere gym ka data doosre gyms se alag rahega?</h4>
-          <p class="text-slate-600 text-xs leading-relaxed">100% Haan! Har gym ko apna alag isolated workspace, unique License Key, aur dedicated QR punch link milta hai.</p>
-        </div>
-        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-          <h4 class="font-bold text-slate-900">Fee receipts par kis gym ka naam aayega?</h4>
-          <p class="text-slate-600 text-xs leading-relaxed">Receipts, ID Cards aur Daily Reports par aapke apne Gym ka Naam, Address, Helpline aur UPI ID print hoga.</p>
-        </div>
-        <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-          <h4 class="font-bold text-slate-900">1 saal baad renewal kaise hota hai?</h4>
-          <p class="text-slate-600 text-xs leading-relaxed">Saal poora hone par aap ₹4,000 pay karke 1 minute me apna account agle 365 dino ke liye renew kar sakte hain. Purana saara data 100% safe rehta hai.</p>
+          <p class="text-slate-600 text-xs leading-relaxed">100% Haan! Har gym ka apna isolated database, Mail + Password login, unique License Key, aur dedicated QR punch link hota hai.</p>
         </div>
       </div>
     </div>
@@ -403,8 +633,8 @@
       </div>
 
       <div class="flex flex-wrap items-center justify-center gap-5 text-xs font-semibold">
-        <a href="/login.html" class="hover:text-white transition">Unified Login Portal</a>
-        <a href="/crm.html" class="hover:text-white transition">Gym Owner CRM</a>
+        <a href="/login.html" class="hover:text-white transition">Email Login Portal</a>
+        <a href="/login.html?tab=forgot" class="hover:text-white transition">Reset Password</a>
         <a href="#pricing" class="hover:text-white transition">7-Day Free Trial</a>
         <a href="/login.html?tab=admin" class="text-orange-400 hover:text-orange-300 transition flex items-center gap-1">
           <i class="fa-solid fa-shield-halved text-[10px]"></i>
@@ -419,9 +649,9 @@
     </div>
   </footer>
 
-  <!-- Lead / Purchase Modal -->
+  <!-- Self-Serve Trial Signup / Yearly Purchase Modal -->
   <div id="saas-lead-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-    <div class="bg-white rounded-3xl w-full max-w-md p-6 sm:p-7 space-y-5 shadow-2xl relative border border-slate-200">
+    <div class="bg-white rounded-3xl w-full max-w-md p-6 sm:p-7 space-y-5 shadow-2xl relative border border-slate-200 max-h-[92vh] overflow-y-auto">
       <button onclick="closeLeadModal()" class="absolute top-5 right-5 w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
         <i class="fa-solid fa-xmark"></i>
       </button>
@@ -429,7 +659,7 @@
       <div>
         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-orange-100 text-orange-700">GymDesk Onboarding</span>
         <h3 class="text-xl font-extrabold text-slate-900 mt-1" id="lead-modal-heading">Apna 7-Day Free Trial Account Banayein</h3>
-        <p class="text-xs text-slate-500" id="lead-modal-sub">Khud apna ID &amp; Password banayein — turant CRM khul jayega (7 din baad auto-expire hoga).</p>
+        <p class="text-xs text-slate-500" id="lead-modal-sub">Apna Email &amp; Password set karein — turant CRM khul jayega (7 din baad auto-expire hoga).</p>
       </div>
 
       <form id="saas-lead-form" onsubmit="submitSaasLead(event)" class="space-y-3.5">
@@ -458,18 +688,18 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Mobile Number *</label>
-          <input type="tel" id="lead-phone" required placeholder="e.g. 9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address * <span class="text-[10px] font-normal text-slate-400">(Login &amp; Password Reset ke liye)</span></label>
+          <input type="email" id="lead-email" required placeholder="e.g. owner@yourgym.com" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none">
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div id="lead-username-wrap">
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Choose Username (Optional)</label>
-            <input type="text" id="lead-username" placeholder="Auto if blank" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">WhatsApp Mobile *</label>
+            <input type="tel" id="lead-phone" required placeholder="9876543210" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1" id="lead-pass-label">Create Password *</label>
-            <input type="password" id="lead-preferred-password" required minlength="4" placeholder="Min 4 chars (e.g. Gym@123)" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
+            <input type="password" id="lead-preferred-password" required minlength="4" placeholder="Min 4 chars" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-3.5 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
           </div>
         </div>
 
@@ -491,7 +721,7 @@
           <p class="text-xs text-slate-500 mt-1" id="lead-success-sub">Aapka account ready hai! Login details note kar lein:</p>
         </div>
         <div id="lead-trial-creds" class="hidden p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-left text-xs font-mono space-y-1.5">
-          <div class="flex justify-between"><span class="text-slate-500 font-sans">Login ID:</span> <span class="font-bold text-slate-900" id="trial-res-user">-</span></div>
+          <div class="flex justify-between"><span class="text-slate-500 font-sans">Login Email:</span> <span class="font-bold text-slate-900" id="trial-res-email">-</span></div>
           <div class="flex justify-between"><span class="text-slate-500 font-sans">License Key:</span> <span class="font-bold text-slate-900" id="trial-res-license">-</span></div>
           <div class="flex justify-between"><span class="text-slate-500 font-sans">Valid Till (7 Days):</span> <span class="font-bold text-orange-600" id="trial-res-expiry">-</span></div>
         </div>
@@ -510,6 +740,212 @@
   <script>
     let publicSellerInfo = { sellerPhone: '7440858141', yearlyPrice: 4000, sellerUpi: 'gymdesk@upi' };
 
+    // 1. Live WebGL Three.js 3D Kinetic Scene in Hero Background
+    function initHero3DScene() {
+      const canvas = document.getElementById('hero-3d-canvas');
+      if (!canvas || !window.THREE) return;
+      try {
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(50, canvas.clientWidth / (canvas.clientHeight || 1), 0.1, 100);
+        camera.position.z = 11;
+
+        function onResize() {
+          const w = canvas.parentElement.clientWidth || window.innerWidth;
+          const h = canvas.parentElement.clientHeight || 600;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+        onResize();
+        window.addEventListener('resize', onResize);
+
+        // Glowing 3D Wireframe TorusKnot + Floating Cubes/Plates
+        const torusGeo = new THREE.TorusKnotGeometry(2.6, 0.48, 90, 14);
+        const torusMat = new THREE.MeshBasicMaterial({
+          color: 0xf97316,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.14
+        });
+        const torusMesh = new THREE.Mesh(torusGeo, torusMat);
+        torusMesh.position.set(3.2, 0.2, -2.5);
+        scene.add(torusMesh);
+
+        // 3D Particle Field
+        const count = 180;
+        const positions = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          positions[i * 3] = (Math.random() - 0.5) * 26;
+          positions[i * 3 + 1] = (Math.random() - 0.5) * 14;
+          positions[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
+        }
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const pMat = new THREE.PointsMaterial({ color: 0xfb923c, size: 0.09, transparent: true, opacity: 0.65 });
+        const particles = new THREE.Points(pGeo, pMat);
+        scene.add(particles);
+
+        // Floating 3D Geometric Dumbbell/Plate Accent
+        const ringGeo = new THREE.TorusGeometry(1.5, 0.08, 12, 48);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.25 });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.position.set(-4.8, -1.6, -1.5);
+        scene.add(ringMesh);
+
+        let mouseX = 0, mouseY = 0;
+        window.addEventListener('mousemove', (e) => {
+          mouseX = (e.clientX / window.innerWidth - 0.5) * 0.6;
+          mouseY = (e.clientY / window.innerHeight - 0.5) * 0.6;
+        });
+
+        function animate() {
+          requestAnimationFrame(animate);
+          torusMesh.rotation.x += 0.0025;
+          torusMesh.rotation.y += 0.004;
+          ringMesh.rotation.x += 0.004;
+          ringMesh.rotation.y -= 0.003;
+          particles.rotation.y += 0.0008;
+
+          camera.position.x += (mouseX - camera.position.x) * 0.04;
+          camera.position.y += (-mouseY - camera.position.y) * 0.04;
+          camera.lookAt(0, 0, 0);
+          renderer.render(scene, camera);
+        }
+        animate();
+      } catch (e) {}
+    }
+
+    // 2. Mouse-Reactive 3D Tilt on Hero Visual Showcase Card
+    function initHeroCardTilt() {
+      const card = document.getElementById('hero-3d-card');
+      if (!card) return;
+      card.addEventListener('mousemove', (e) => {
+        const rect = card.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        const y = (e.clientY - rect.top) / rect.height - 0.5;
+        card.style.transform = `rotateY(${(x * 14).toFixed(2)}deg) rotateX(${(-y * 12).toFixed(2)}deg)`;
+      });
+      card.addEventListener('mouseleave', () => {
+        card.style.transform = 'rotateY(0deg) rotateX(0deg)';
+      });
+    }
+
+    // 3. Scroll Reveal & Count-Up Animations
+    function initScrollAnimations() {
+      const reveals = document.querySelectorAll('.reveal');
+      const counters = document.querySelectorAll('.counter');
+
+      const animateCounter = (el) => {
+        if (el.dataset.animated) return;
+        el.dataset.animated = '1';
+        const target = parseInt(el.dataset.target || '0', 10);
+        const prefix = el.dataset.prefix || '';
+        const suffix = el.dataset.suffix || '';
+        const duration = 900;
+        const start = performance.now();
+        function step(now) {
+          const progress = Math.min((now - start) / duration, 1);
+          const val = Math.round(target * (1 - Math.pow(1 - progress, 3)));
+          el.textContent = prefix + val.toLocaleString('en-IN') + suffix;
+          if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      };
+
+      if (!('IntersectionObserver' in window)) {
+        reveals.forEach(r => r.classList.add('visible'));
+        counters.forEach(animateCounter);
+        return;
+      }
+
+      const io = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            entry.target.querySelectorAll?.('.counter').forEach(animateCounter);
+            if (entry.target.classList.contains('counter')) animateCounter(entry.target);
+            io.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.12 });
+
+      reveals.forEach(r => io.observe(r));
+      counters.forEach(c => io.observe(c));
+    }
+
+    // 4. Interactive Visual Showcase Switcher
+    const SHOWCASE_DATA = {
+      standee: {
+        img: 'assets/qr-standee-photo.jpg',
+        pill: 'Zero Hardware Attendance',
+        title: 'Counter Par QR Standee Rakhein — ₹15,000 Ka Biometric Bachayein',
+        desc: 'Member reception desk par aakar apne phone ke camera se QR scan karta hai, apna naam tap karta hai aur 2 second me live attendance mark ho jati hai. Expired member ko screen par turant lal warning dikhti hai!',
+        points: [
+          'Live Reception Floor Monitor — abhi kitne members gym ke andar hain',
+          '90-Minute Auto-Checkout timer taaki floor count accurate rahe',
+          'Har gym ka apna isolated QR link (members ka phone number secret rehta hai)'
+        ]
+      },
+      whatsapp: {
+        img: 'assets/mobile-whatsapp-3d.jpg',
+        pill: 'Automated Retention Engine',
+        title: 'Auto WhatsApp Alerts, Fee Receipts & Digital Member ID Cards',
+        desc: 'Admission hote hi member ke WhatsApp par branded receipt aur QR card jata hai. Roz subah server expiry alerts aur birthday wishes khud nikal kar bhejta hai.',
+        points: [
+          '2-Day Expiry Reminder se members time par fees renew karte hain',
+          '5-Day Absentee Alert aapko dropout hone wale members pehle hi batata hai',
+          '1-Click Indian Diet Plan aur Workout Splits sidha member ko WhatsApp karein'
+        ]
+      },
+      analytics: {
+        img: 'assets/hero-3d-gym.jpg',
+        pill: '360° Business Control',
+        title: 'Pending Udhaari Recovery, Walk-In CRM & Staff Privacy Lock',
+        desc: 'Har member ki split fees, due balance, walk-in visitors aur bank PDF/CSV kharche ek dashboard par manage karein — reception staff ke liye PIN lock ke saath!',
+        points: [
+          'Pending Dues Card: Sabhi udhaari wale members + 1-click WhatsApp reminder',
+          'Walk-In Enquiries Tab: Visitors follow-up aur 1-click admission convert',
+          'Staff Privacy PIN: Receptionist Expenses, Reports aur Settings nahi khol sakta'
+        ]
+      }
+    };
+
+    function switchShowcaseTab(key) {
+      const d = SHOWCASE_DATA[key];
+      if (!d) return;
+      ['standee', 'whatsapp', 'analytics'].forEach(k => {
+        const btn = document.getElementById('show-tab-' + k);
+        if (!btn) return;
+        btn.className = k === key
+          ? 'px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-900 text-white shadow-sm transition'
+          : 'px-4 py-2.5 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 hover:border-orange-300 transition';
+      });
+      document.getElementById('showcase-img').src = d.img;
+      document.getElementById('showcase-pill').textContent = d.pill;
+      document.getElementById('showcase-title').textContent = d.title;
+      document.getElementById('showcase-desc').textContent = d.desc;
+      document.getElementById('showcase-points').innerHTML = d.points.map(p =>
+        `<li class="flex items-center gap-2"><i class="fa-solid fa-circle-check text-emerald-500"></i> ${p}</li>`
+      ).join('');
+    }
+
+    // 5. Interactive ROI Profit Calculator
+    function updateRoiCalc() {
+      const members = parseInt(document.getElementById('roi-members-slider')?.value || '150', 10);
+      const fee = parseInt(document.getElementById('roi-fee-slider')?.value || '1200', 10);
+      document.getElementById('roi-members-val').textContent = members + ' Members';
+      document.getElementById('roi-fee-val').textContent = '₹' + fee.toLocaleString('en-IN') + ' / mo';
+      // Conservative 4% monthly dropout recovery via automated reminders & due recovery
+      const savedAnnual = Math.round(members * 0.04 * fee * 12);
+      const netProfit = savedAnnual - 4000;
+      document.getElementById('roi-saved-annual').textContent = '₹' + savedAnnual.toLocaleString('en-IN');
+      document.getElementById('roi-net-profit').textContent = '₹' + netProfit.toLocaleString('en-IN');
+    }
+
+    // 6. Seller Info & Onboarding Modal Logic
     async function loadPublicSaasInfo() {
       try {
         const res = await fetch('/api/saas/public-info');
@@ -535,22 +971,19 @@
       const sub = document.getElementById('lead-modal-sub');
       const passLabel = document.getElementById('lead-pass-label');
       const passInput = document.getElementById('lead-preferred-password');
-      const userWrap = document.getElementById('lead-username-wrap');
       const btn = document.getElementById('btn-submit-lead');
 
       if (isTrial) {
         if (heading) heading.textContent = 'Apna 7-Day Free Trial Account Banayein';
-        if (sub) sub.textContent = 'Khud apna ID & Password set karein — turant CRM khul jayega (7 din baad auto-expire hoga).';
+        if (sub) sub.textContent = 'Apna Email & Password set karein — turant CRM khul jayega (7 din baad auto-expire hoga).';
         if (passLabel) passLabel.textContent = 'Create Password *';
         if (passInput) passInput.required = true;
-        if (userWrap) userWrap.classList.remove('hidden');
         if (btn) btn.innerHTML = '<i class="fa-solid fa-rocket"></i> <span>Create Free Trial & Open CRM</span>';
       } else {
         if (heading) heading.textContent = 'Book Yearly Plan (₹4,000/Year)';
         if (sub) sub.textContent = 'Apni details bharein — hamari team aapko turant Yearly License activate karke degi.';
         if (passLabel) passLabel.textContent = 'Preferred Password (Optional)';
         if (passInput) passInput.required = false;
-        if (userWrap) userWrap.classList.add('hidden');
         if (btn) btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> <span>Request Instant Activation</span>';
       }
     }
@@ -585,8 +1018,8 @@
       const gymName = document.getElementById('lead-gym-name').value.trim();
       const ownerName = document.getElementById('lead-owner-name').value.trim();
       const city = document.getElementById('lead-city').value.trim();
+      const email = document.getElementById('lead-email').value.trim();
       const phone = document.getElementById('lead-phone').value.trim();
-      const username = document.getElementById('lead-username')?.value.trim() || '';
       const password = document.getElementById('lead-preferred-password')?.value.trim() || '';
       const planInterest = document.getElementById('lead-plan-interest').value;
       const isTrial = planInterest.includes('Trial');
@@ -607,7 +1040,7 @@
           const res = await fetch('/api/saas/register-trial', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gymName, ownerName, city, phone, username, password })
+            body: JSON.stringify({ gymName, ownerName, city, email, phone, password })
           });
           const data = await res.json();
           if (!res.ok || !data.success) throw new Error(data.error || 'Trial registration error');
@@ -616,6 +1049,7 @@
             token: data.token,
             gymId: data.tenant.gymId,
             gymName: data.tenant.gymName,
+            email: data.tenant.email,
             username: data.tenant.username,
             licenseKey: data.tenant.licenseKey,
             isDemo: false
@@ -623,7 +1057,7 @@
 
           document.getElementById('lead-success-title').textContent = '7-Day Free Trial Active! 🎉';
           document.getElementById('lead-success-sub').textContent = 'Aapka Gym CRM account ban gaya hai! Ab sidha apna dashboard kholein:';
-          document.getElementById('trial-res-user').textContent = data.credentials.username;
+          document.getElementById('trial-res-email').textContent = data.credentials.email || data.tenant.email;
           document.getElementById('trial-res-license').textContent = data.credentials.licenseKey;
           document.getElementById('trial-res-expiry').textContent = data.credentials.expiryDate;
           document.getElementById('lead-trial-creds').classList.remove('hidden');
@@ -633,7 +1067,7 @@
           const res = await fetch('/api/saas/trial-request', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ gymName, ownerName, city, phone, preferredPassword: password, planInterest })
+            body: JSON.stringify({ gymName, ownerName, city, email, phone, preferredPassword: password, planInterest })
           });
           const data = await res.json();
           if (!res.ok || !data.success) throw new Error(data.error || 'Submission error');
@@ -644,6 +1078,7 @@
             `🚀 *NEW GYMDESK YEARLY REQUEST*\n\n` +
             `🏋️ *Gym:* ${gymName}\n` +
             `👤 *Owner:* ${ownerName}\n` +
+            `📧 *Email:* ${email}\n` +
             `📱 *Phone:* ${phone}\n` +
             `📍 *City:* ${city || '-'}\n` +
             `👑 *Plan:* ${planInterest}\n\n` +
@@ -676,7 +1111,13 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', loadPublicSaasInfo);
+    document.addEventListener('DOMContentLoaded', () => {
+      loadPublicSaasInfo();
+      initHero3DScene();
+      initHeroCardTilt();
+      initScrollAnimations();
+      updateRoiCalc();
+    });
   </script>
 </body>
 </html>

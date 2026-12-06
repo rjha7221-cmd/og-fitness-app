@@ -44,11 +44,14 @@
 
       <form onsubmit="handleAdminLogin(event)" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Admin Username *</label>
-          <input type="text" id="admin-user-input" required placeholder="e.g. rishi" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none">
+          <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Email *</label>
+          <input type="email" id="admin-user-input" required placeholder="e.g. admin@gymdesk.in" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none">
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+          <div class="flex items-center justify-between mb-1">
+            <label class="block text-xs font-semibold text-slate-700">Password *</label>
+            <a href="/login.html?tab=forgot&amp;role=admin" class="text-[11px] font-bold text-orange-600 hover:text-orange-700">Forgot Password?</a>
+          </div>
           <input type="password" id="admin-pass-input" required placeholder="Enter password" class="w-full bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 text-sm font-mono text-slate-900 focus:outline-none">
         </div>
         <div id="admin-login-error" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700"></div>
@@ -227,12 +230,24 @@
             <input type="number" id="cfg-yearly-price" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Username</label>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Login Email</label>
+            <input type="email" id="cfg-admin-email" placeholder="admin@gymdesk.in" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-medium">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">SuperAdmin Username (Alias)</label>
             <input type="text" id="cfg-admin-username" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Recovery PIN (Password Reset ke liye)</label>
+            <input type="text" id="cfg-admin-pin" maxlength="8" placeholder="e.g. 744085" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono font-bold">
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">New SuperAdmin Password (Optional)</label>
             <input type="password" id="cfg-new-pass" placeholder="Leave blank to keep current" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Resend.com API Key (Optional — Email OTP bhejne ke liye)</label>
+            <input type="password" id="cfg-resend-key" placeholder="re_xxxxx (Optional: blank chhodein to mobile/PIN verification active rahega)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-mono">
           </div>
         </div>
         <button type="submit" class="btn-solar px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm">
@@ -271,16 +286,20 @@
             <input type="tel" id="new-gym-phone" required placeholder="9876543210" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono">
           </div>
         </div>
-        <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Login Username (Auto if blank)</label>
-            <input type="text" id="new-gym-username" placeholder="Auto-generate" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Owner Email (Login ID) *</label>
+            <input type="email" id="new-gym-email" required placeholder="owner@gym.com" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs">
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-700 mb-1">Password (Auto if blank)</label>
-            <input type="text" id="new-gym-password" placeholder="Auto-generate (e.g. GD@4821)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Username (Auto if blank)</label>
+              <input type="text" id="new-gym-username" placeholder="Auto-generate" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Password (Auto if blank)</label>
+              <input type="text" id="new-gym-password" placeholder="Auto-generate (e.g. GD@4821)" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono">
+            </div>
           </div>
-        </div>
         <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">City</label>
@@ -360,7 +379,7 @@
         const res = await fetch('/api/admin/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password })
+          body: JSON.stringify({ email: username, password })
         });
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.error || 'Invalid credentials');
@@ -426,7 +445,16 @@
         document.getElementById('cfg-seller-phone').value = c.sellerPhone || '';
         document.getElementById('cfg-seller-upi').value = c.sellerUpi || '';
         document.getElementById('cfg-yearly-price').value = c.yearlyPrice || 4000;
+        document.getElementById('cfg-admin-email').value = c.superAdminEmail || 'admin@gymdesk.in';
         document.getElementById('cfg-admin-username').value = c.superAdminUsername || 'rishi';
+        document.getElementById('cfg-admin-pin').value = c.superAdminPin || '';
+        const resendInput = document.getElementById('cfg-resend-key');
+        if (resendInput) {
+          resendInput.value = '';
+          resendInput.placeholder = c.emailResetConfigured
+            ? 'Configured ✅ (Naya key dalne ke liye type karein)'
+            : 're_xxxxx (Optional: Email OTP bhejne ke liye)';
+        }
 
         renderGymsTable();
         renderLeadsTable();
@@ -442,6 +470,7 @@
         list = list.filter(t =>
           (t.gymName || '').toLowerCase().includes(query) ||
           (t.ownerName || '').toLowerCase().includes(query) ||
+          (t.email || '').toLowerCase().includes(query) ||
           (t.username || '').toLowerCase().includes(query) ||
           (t.phone || '').includes(query) ||
           (t.licenseKey || '').toLowerCase().includes(query)
@@ -485,7 +514,7 @@
               <div class="text-[11px] text-slate-500">${t.ownerName} &bull; ${t.phone} ${t.city ? '• ' + t.city : ''}</div>
             </td>
             <td class="py-3 px-4 font-mono">
-              <div class="font-bold text-slate-900">ID: ${t.username || t.gymId}</div>
+              <div class="font-bold text-slate-900">${t.email || t.username || t.gymId}</div>
               <div class="text-[10px] text-orange-600 font-bold">Key: ${t.licenseKey}</div>
             </td>
             <td class="py-3 px-4">
@@ -574,6 +603,7 @@
       document.getElementById('new-gym-name').value = '';
       document.getElementById('new-owner-name').value = '';
       document.getElementById('new-gym-phone').value = '';
+      document.getElementById('new-gym-email').value = '';
       document.getElementById('new-gym-city').value = '';
       document.getElementById('new-gym-username').value = '';
       document.getElementById('new-gym-password').value = '';
@@ -591,6 +621,7 @@
       document.getElementById('new-gym-name').value = lead.gymName || '';
       document.getElementById('new-owner-name').value = lead.ownerName || '';
       document.getElementById('new-gym-phone').value = lead.phone || '';
+      document.getElementById('new-gym-email').value = lead.email || '';
       document.getElementById('new-gym-city').value = lead.city || '';
       document.getElementById('new-gym-username').value = '';
       document.getElementById('new-gym-password').value = lead.preferredPassword || '';
@@ -613,10 +644,10 @@
       feeEl.value = p === 'Trial' ? 0 : (adminData.config?.yearlyPrice || 4000);
     }
 
-    function showCredentialsModal({ gymName, ownerName, phone, username, password, licenseKey, gymId, planType, expiryDate }) {
-      const loginUrl = `${window.location.origin}/login.html?gym=${encodeURIComponent(gymId)}`;
+    function showCredentialsModal({ gymName, ownerName, email, phone, username, password, licenseKey, gymId, planType, expiryDate }) {
+      const loginUrl = `${window.location.origin}/login.html?email=${encodeURIComponent(email || username)}`;
       document.getElementById('cred-gym-title').textContent = `${gymName} ke login credentials ready hain:`;
-      document.getElementById('cred-username').textContent = username;
+      document.getElementById('cred-username').textContent = email || username;
       document.getElementById('cred-password').textContent = password;
       document.getElementById('cred-license').textContent = licenseKey;
       document.getElementById('cred-url').textContent = loginUrl;
@@ -626,11 +657,11 @@
         `Namaste *${ownerName || 'Owner'}* Ji,\n` +
         `Aapke *${gymName}* ka GymDesk CRM account activate ho gaya hai!\n\n` +
         `🔗 *CRM Login Link:* ${loginUrl}\n` +
-        `👤 *Login ID:* ${username}\n` +
+        `📧 *Login Email:* ${email || username}\n` +
         `🔐 *Password:* ${password}\n` +
         `🔑 *License Key:* ${licenseKey}\n` +
         `📅 *Plan:* ${planType} (Valid till ${expiryDate})\n\n` +
-        `Link par click karke apna ID & Password daalein aur shuru karein! 💪`;
+        `Link par click karke apna Email & Password daalein aur shuru karein! 💪`;
 
       const cleanPhone = String(phone || '').replace(/\D/g, '');
       const waPhone = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
@@ -663,6 +694,7 @@
         gymName: document.getElementById('new-gym-name').value.trim(),
         ownerName: document.getElementById('new-owner-name').value.trim(),
         phone: document.getElementById('new-gym-phone').value.trim(),
+        email: document.getElementById('new-gym-email').value.trim(),
         city: document.getElementById('new-gym-city').value.trim(),
         username: document.getElementById('new-gym-username').value.trim(),
         password: document.getElementById('new-gym-password').value.trim(),
@@ -675,6 +707,7 @@
         showCredentialsModal({
           gymName: res.tenant.gymName,
           ownerName: res.tenant.ownerName,
+          email: res.tenant.email,
           phone: res.tenant.phone,
           username: res.generatedCredentials.username,
           password: res.generatedCredentials.password,
@@ -752,8 +785,12 @@
         sellerPhone: document.getElementById('cfg-seller-phone').value.trim(),
         sellerUpi: document.getElementById('cfg-seller-upi').value.trim(),
         yearlyPrice: parseFloat(document.getElementById('cfg-yearly-price').value) || 4000,
-        superAdminUsername: document.getElementById('cfg-admin-username').value.trim()
+        superAdminEmail: document.getElementById('cfg-admin-email').value.trim(),
+        superAdminUsername: document.getElementById('cfg-admin-username').value.trim(),
+        superAdminPin: document.getElementById('cfg-admin-pin').value.trim()
       };
+      const resendKey = document.getElementById('cfg-resend-key')?.value.trim();
+      if (resendKey) payload.resendApiKey = resendKey;
       const newPass = document.getElementById('cfg-new-pass').value.trim();
       if (newPass) payload.newPassword = newPass;
 
