@@ -1,4 +1,4 @@
-// OG Fitness - Core Interactive Functionality
+// GymDesk - Core Interactive Functionality
 
 document.addEventListener('DOMContentLoaded', () => {
   initMobileMenu();
@@ -272,7 +272,7 @@ function initModal() {
       // Format WhatsApp message
       const gymWhatsAppNumber = '919876543210'; // Customizable WhatsApp Business number
       const waMessage = encodeURIComponent(
-        `💪 *OG FITNESS - FREE DAY PASS REQUEST*\n\n` +
+        `💪 *GYMDESK - FREE DAY PASS REQUEST*\n\n` +
         `👤 *Name:* ${name}\n` +
         `📱 *Phone:* ${phone}\n` +
         `🎯 *Fitness Goal:* ${goal}\n` +

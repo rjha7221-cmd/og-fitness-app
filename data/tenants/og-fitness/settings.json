@@ -1,14 +1,14 @@
 {
   "gymId": "og-fitness",
   "ownerName": "Rishi Jha",
-  "gymName": "OG Fitness",
+  "gymName": "GymDesk",
   "phone": "9876543210",
   "email": "rjha7221@gmail.com",
   "address": "City Center, Main Road",
   "profileImage": "",
   "morningTiming": "06:00 AM - 11:30 AM",
   "eveningTiming": "04:30 PM - 10:00 PM",
-  "upiId": "ogfitness@upi",
+  "upiId": "gymdesk@upi",
   "standeeUrl": "https://og-fitness-app.onrender.com/punch.html",
   "autoCheckoutMinutes": 90,
   "whatsapp": {

@@ -542,7 +542,7 @@ function bootstrapSaasDatabase() {
   if (!rishiTenant) {
     rishiTenant = {
       gymId: 'og-fitness',
-      gymName: 'OG Fitness',
+      gymName: 'GymDesk',
       ownerName: 'Rishi Jha',
       username: 'rishi',
       phone: '7440858141',
@@ -578,14 +578,15 @@ function bootstrapSaasDatabase() {
     });
   }
 
-  // Normalize legacy 'OG Fitness Elite' brand name to 'OG Fitness'
-  if (rishiTenant.gymName === 'OG Fitness Elite') {
-    rishiTenant.gymName = 'OG Fitness';
+  // Normalize legacy 'OG Fitness' / 'OG Fitness Elite' brand name to 'GymDesk'
+  if (rishiTenant.gymName === 'OG Fitness Elite' || rishiTenant.gymName === 'OG Fitness') {
+    rishiTenant.gymName = 'GymDesk';
   }
   try {
     const ogSettings = getStoredSettings('og-fitness');
-    if (ogSettings && ogSettings.gymName === 'OG Fitness Elite') {
-      ogSettings.gymName = 'OG Fitness';
+    if (ogSettings && (ogSettings.gymName === 'OG Fitness Elite' || ogSettings.gymName === 'OG Fitness' || ogSettings.upiId === 'ogfitness@upi')) {
+      if (ogSettings.gymName === 'OG Fitness Elite' || ogSettings.gymName === 'OG Fitness') ogSettings.gymName = 'GymDesk';
+      if (ogSettings.upiId === 'ogfitness@upi') ogSettings.upiId = 'gymdesk@upi';
       saveStoredSettings('og-fitness', ogSettings);
     }
   } catch (e) {}
