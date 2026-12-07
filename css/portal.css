@@ -22,7 +22,7 @@ body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-page);
   color: var(--text-main);
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -129,6 +129,7 @@ body {
 .portal-modal {
   opacity: 0;
   visibility: hidden;
+  overflow-y: auto;
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
@@ -142,6 +143,8 @@ body {
 }
 
 .portal-modal > div {
+  max-height: 92vh;
+  overflow-y: auto;
   transform: scale(0.96) translateY(12px);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
