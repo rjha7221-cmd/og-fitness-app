@@ -2466,7 +2466,13 @@ const server = http.createServer(async (req, res) => {
         res.end(`Server Error: ${err.code}`);
       }
     } else {
-      res.writeHead(200, { 'Content-Type': contentType });
+      const headers = { 'Content-Type': contentType };
+      if (ext === '.html' || safePath === '/sw.js' || safePath === '/manifest.json') {
+        headers['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+      } else if (ext === '.css' || ext === '.js') {
+        headers['Cache-Control'] = 'no-cache';
+      }
+      res.writeHead(200, headers);
       res.end(content, 'utf-8');
     }
   });
