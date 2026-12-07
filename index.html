@@ -224,9 +224,9 @@
           <i class="fa-solid fa-mobile-screen-button"></i>
           <span class="hidden sm:inline">Install App</span>
         </button>
-        <a href="/login.html" class="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
+        <a id="nav-login-btn" href="/login.html" class="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition">
           <i class="fa-solid fa-right-to-bracket text-orange-600"></i>
-          <span>Login</span>
+          <span id="nav-login-label">Login</span>
         </a>
         <button onclick="openLeadModal('7-Day Free Trial')" class="btn-solar px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-bold shadow-sm flex items-center gap-1 whitespace-nowrap">
           <span class="sm:hidden">Free Trial</span>
@@ -1288,12 +1288,13 @@
 
     document.addEventListener('DOMContentLoaded', () => {
       try {
-        const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
         const rawSess = localStorage.getItem('gymdesk_session');
         const sess = rawSess ? JSON.parse(rawSess) : null;
-        if (isStandalone && sess && sess.gymId && sess.token) {
-          window.location.replace('/crm.html');
-          return;
+        if (sess && sess.gymId && sess.token) {
+          const loginBtn = document.getElementById('nav-login-btn');
+          const loginLbl = document.getElementById('nav-login-label');
+          if (loginBtn) loginBtn.href = '/crm.html';
+          if (loginLbl) loginLbl.textContent = 'Open CRM';
         }
       } catch (e) {}
       init3DLogoSplash();
