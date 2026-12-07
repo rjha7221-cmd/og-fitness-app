@@ -4536,7 +4536,7 @@ function sendDueReminderWhatsApp(memberId) {
     showNotification('Member ka valid phone number nahi hai.', 'warning');
     return;
   }
-  const s = getSettings();
+  const s = getGymSettings();
   const due = Math.max(0, (Number(member.feesTotal) || 0) - (Number(member.feesPaid) || 0));
   const upiText = s.upiId ? `\nAap UPI (${s.upiId}) par bhi pay kar sakte hain.` : '';
   const msg = `Namaste ${member.name} ji,\n\n${s.gymName || 'Hamare Gym'} se reminder: Aapki membership (${member.planName || ''}) ki ${_formatINR(due)} fees pending hai.${upiText}\n\nKripya jaldi clear kar dein. Dhanyavaad!`;
@@ -4731,7 +4731,7 @@ function sendEnquiryWhatsApp(id) {
     showNotification('Visitor ka valid phone number nahi hai.', 'warning');
     return;
   }
-  const s = getSettings();
+  const s = getGymSettings();
   const msg = `Namaste ${enq.name} ji! 🙏\n\n${s.gymName || 'Hamare Gym'} me visit karne ke liye dhanyavaad. Aapke ${enq.goal || 'fitness'} goal ke liye humne *${enq.quotedPlan || 'Best Membership'}* plan suggest kiya tha.\n\nAaj ya kal Free Trial session ke liye zaroor aayein!`;
   window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
 }
@@ -4789,7 +4789,7 @@ let pendingPrivacyTab = null;
 
 function getPrivacyUnlockKey() {
   const sess = getGymSession();
-  return 'gymdesk_privacy_unlocked_' + (sess?.tenantId || 'default');
+  return 'gymdesk_privacy_unlocked_' + (sess?.gymId || sess?.tenantId || 'default');
 }
 
 function isPrivacyUnlocked() {
@@ -4799,7 +4799,7 @@ function isPrivacyUnlocked() {
 function refreshPrivacyModeButton(settingsObj) {
   const btn = document.getElementById('btn-privacy-mode-toggle');
   if (!btn) return;
-  const s = settingsObj || getSettings();
+  const s = settingsObj || getGymSettings();
   const pin = String(s?.privacyPin || '').trim();
   if (!pin) {
     btn.classList.add('hidden');
@@ -4817,7 +4817,7 @@ function refreshPrivacyModeButton(settingsObj) {
 
 function checkPrivacyTabAccess(tabId) {
   if (!PRIVACY_LOCKED_TABS.includes(tabId)) return true;
-  const pin = String(getSettings()?.privacyPin || '').trim();
+  const pin = String(getGymSettings()?.privacyPin || '').trim();
   if (!pin) return true;
   if (isPrivacyUnlocked()) return true;
 
@@ -4832,7 +4832,7 @@ function checkPrivacyTabAccess(tabId) {
 }
 
 function togglePrivacyMode() {
-  const pin = String(getSettings()?.privacyPin || '').trim();
+  const pin = String(getGymSettings()?.privacyPin || '').trim();
   if (!pin) {
     showNotification('Pehle Settings me Owner Privacy PIN set karein.', 'info');
     return;
@@ -4862,7 +4862,7 @@ function togglePrivacyMode() {
 function submitPrivacyPinUnlock(e) {
   e.preventDefault();
   const entered = document.getElementById('privacy-pin-input')?.value.trim() || '';
-  const actual = String(getSettings()?.privacyPin || '').trim();
+  const actual = String(getGymSettings()?.privacyPin || '').trim();
 
   if (entered !== actual) {
     showNotification('❌ Galat Owner PIN! Dobara koshish karein.', 'error');
