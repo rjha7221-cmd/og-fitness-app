@@ -270,9 +270,9 @@ function getSaasConfig() {
   if (!cfg.trialDays || cfg.trialDays === 14) { cfg.trialDays = 7; dirty = true; }
   if (!cfg.jwtSecret) { cfg.jwtSecret = crypto.randomBytes(32).toString('hex'); dirty = true; }
   if (!cfg.superAdminUsername) { cfg.superAdminUsername = 'rishi'; dirty = true; }
-  if (!cfg.superAdminEmail) { cfg.superAdminEmail = 'admin@gymdesk.in'; dirty = true; }
+  if (!cfg.superAdminEmail) { cfg.superAdminEmail = 'rjha7221@gmail.com'; dirty = true; }
   if (!cfg.superAdminPasswordHash) {
-    const defaultPass = process.env.SUPERADMIN_PASSWORD || 'Rishi@7440';
+    const defaultPass = process.env.SUPERADMIN_PASSWORD || 'Rishi@123';
     cfg.superAdminPasswordHash = hashPassword(defaultPass);
     dirty = true;
   }
@@ -546,13 +546,13 @@ function bootstrapSaasDatabase() {
       ownerName: 'Rishi Jha',
       username: 'rishi',
       phone: '7440858141',
-      email: 'owner@ogfitness.com',
+      email: 'rjha7221@gmail.com',
       city: 'Indore',
       planType: 'Yearly',
       yearlyFee: 4000,
       totalRevenuePaid: 4000,
       licenseKey: 'GD-OGF-2027',
-      passwordHash: hashPassword('Rishi@2026'),
+      passwordHash: hashPassword('Rishi@123'),
       status: 'Active',
       createdAt: getTodayStrIST(),
       expiryDate: '2027-12-31',
