@@ -542,7 +542,7 @@ function bootstrapSaasDatabase() {
   if (!rishiTenant) {
     rishiTenant = {
       gymId: 'og-fitness',
-      gymName: 'OG Fitness Elite',
+      gymName: 'OG Fitness',
       ownerName: 'Rishi Jha',
       username: 'rishi',
       phone: '7440858141',
@@ -577,6 +577,18 @@ function bootstrapSaasDatabase() {
       }
     });
   }
+
+  // Normalize legacy 'OG Fitness Elite' brand name to 'OG Fitness'
+  if (rishiTenant.gymName === 'OG Fitness Elite') {
+    rishiTenant.gymName = 'OG Fitness';
+  }
+  try {
+    const ogSettings = getStoredSettings('og-fitness');
+    if (ogSettings && ogSettings.gymName === 'OG Fitness Elite') {
+      ogSettings.gymName = 'OG Fitness';
+      saveStoredSettings('og-fitness', ogSettings);
+    }
+  } catch (e) {}
 
   // Ensure demo tenant exists with clean sample data (NOT Rishi's private data!)
   let demoTenant = tenants.find(t => t.gymId === 'demo');

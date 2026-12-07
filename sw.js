@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gymdesk-v12';
+const CACHE_NAME = 'gymdesk-v13';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
