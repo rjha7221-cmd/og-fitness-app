@@ -1700,7 +1700,12 @@ function applyGymSettings(s) {
   }
 
   // Update UI Elements across dashboard
-  const initials = (s.ownerName || 'RJ').split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase();
+  const activeSess = getGymSession();
+  const displayOwnerName = (s.ownerName && s.ownerName !== 'Gym Owner' ? s.ownerName : (activeSess?.ownerName || s.ownerName || 'Gym Owner')).trim();
+  const initials = (displayOwnerName || 'GO').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'GO';
+
+  const welcomeHeading = document.getElementById('welcome-owner-heading');
+  if (welcomeHeading) welcomeHeading.textContent = `Welcome, ${displayOwnerName}`;
 
   // Sidebar
   const sbInitials = document.getElementById('sidebar-user-initials');
@@ -1708,8 +1713,8 @@ function applyGymSettings(s) {
   const sbName = document.getElementById('sidebar-owner-name');
   const sbBrand = document.getElementById('sidebar-gym-brand');
 
-  if (sbName) sbName.textContent = s.ownerName;
-  if (sbBrand) sbBrand.textContent = `${s.gymName} Owner`;
+  if (sbName) sbName.textContent = displayOwnerName;
+  if (sbBrand) sbBrand.textContent = `${s.gymName || activeSess?.gymName || 'GymDesk'} Owner`;
 
   // Header
   const hdInitials = document.getElementById('header-user-initials');
@@ -4039,6 +4044,15 @@ async function recheckSubscriptionStatus() {
 }
 
 async function startWorkspaceRuntime() {
+  const sess = getGymSession();
+  const cachedSettings = getGymSettings();
+  if (sess) {
+    applyGymSettings({
+      ...cachedSettings,
+      ownerName: (cachedSettings.ownerName && cachedSettings.ownerName !== 'Gym Owner') ? cachedSettings.ownerName : (sess.ownerName || cachedSettings.ownerName),
+      gymName: (cachedSettings.gymName && cachedSettings.gymName !== 'My Fitness Club') ? cachedSettings.gymName : (sess.gymName || cachedSettings.gymName)
+    });
+  }
   await initializeDatabase();
   await loadGymSettings();
   renderAllViews();
@@ -4110,6 +4124,7 @@ async function handleGymLoginSubmit(e) {
       token: data.token,
       gymId: data.tenant.gymId,
       gymName: data.tenant.gymName,
+      ownerName: data.tenant.ownerName,
       email: data.tenant.email,
       username: data.tenant.username,
       licenseKey: data.tenant.licenseKey,
