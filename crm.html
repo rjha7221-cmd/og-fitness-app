@@ -678,6 +678,34 @@
           </div>
 
           <form id="new-member-form" class="space-y-5">
+            <!-- Member Photo Upload / Camera Capture -->
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div class="w-16 h-16 rounded-2xl bg-orange-50 border-2 border-dashed border-orange-300 overflow-hidden flex items-center justify-center flex-shrink-0 shadow-xs">
+                <img id="form-photo-preview" src="" alt="Member Photo" class="w-full h-full object-cover hidden">
+                <i id="form-photo-placeholder" class="fa-solid fa-user text-orange-400 text-xl"></i>
+              </div>
+              <div class="space-y-1.5 min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-900">Member Photo (Optional)</div>
+                <p class="text-[11px] text-slate-500">Gallery se upload karein ya phone camera se photo khinch kar Digital ID Pass par lagayein.</p>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                  <label class="btn-solar px-3 py-1.5 rounded-xl font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-image"></i>
+                    <span>Upload Photo</span>
+                    <input type="file" id="form-photo-input" accept="image/*" class="hidden" onchange="handleMemberPhotoSelect(event, 'add')">
+                  </label>
+                  <label class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-xs cursor-pointer inline-flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-camera text-sky-600"></i>
+                    <span>Camera</span>
+                    <input type="file" id="form-camera-input" accept="image/*" capture="user" class="hidden" onchange="handleMemberPhotoSelect(event, 'add')">
+                  </label>
+                  <button type="button" id="form-photo-clear-btn" onclick="clearMemberPhoto('add')" class="hidden px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition">
+                    Remove
+                  </button>
+                </div>
+              </div>
+              <input type="hidden" id="form-photo-data" value="">
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
@@ -1668,13 +1696,19 @@
         </div>
 
         <div class="grid grid-cols-12 gap-3 items-center">
-          <div class="col-span-7 space-y-1">
-            <h4 id="card-name" class="text-lg font-bold text-slate-900 leading-tight">Ankit Sharma</h4>
-            <div class="text-xs text-orange-600 font-mono font-bold" id="card-id">OG-1007</div>
-            <div class="text-[11px] text-slate-600" id="card-phone">+91 9812345678</div>
-            <div class="text-[10px] text-slate-400 pt-1">
-              Plan: <span id="card-plan" class="text-slate-700 font-semibold">3 Months Strength</span><br>
-              Valid Till: <span id="card-expiry" class="text-slate-900 font-bold font-mono">2027-02-22</span>
+          <div class="col-span-7 flex items-center gap-2.5 min-w-0">
+            <div class="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+              <img id="card-member-photo" src="" alt="Member" class="w-full h-full object-cover hidden">
+              <span id="card-member-initials" class="text-xs font-extrabold text-orange-600">M</span>
+            </div>
+            <div class="space-y-0.5 min-w-0">
+              <h4 id="card-name" class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">Ankit Sharma</h4>
+              <div class="text-xs text-orange-600 font-mono font-bold" id="card-id">OG-1007</div>
+              <div class="text-[11px] text-slate-600" id="card-phone">+91 9812345678</div>
+              <div class="text-[10px] text-slate-400 pt-0.5">
+                Plan: <span id="card-plan" class="text-slate-700 font-semibold">3 Months Strength</span><br>
+                Valid Till: <span id="card-expiry" class="text-slate-900 font-bold font-mono">2027-02-22</span>
+              </div>
             </div>
           </div>
 
@@ -2257,6 +2291,23 @@
       </div>
       <form onsubmit="handleEditMemberSubmit(event)" class="space-y-3.5">
         <input type="hidden" id="edit-m-id">
+        <input type="hidden" id="edit-m-photo-data" value="">
+        <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="w-12 h-12 rounded-xl bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center flex-shrink-0">
+            <img id="edit-m-photo-preview" src="" alt="Member" class="w-full h-full object-cover hidden">
+            <i id="edit-m-photo-placeholder" class="fa-solid fa-user text-orange-400 text-base"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-camera text-orange-600"></i>
+              <span>Change Photo</span>
+              <input type="file" id="edit-m-photo-input" accept="image/*" class="hidden" onchange="handleMemberPhotoSelect(event, 'edit')">
+            </label>
+            <button type="button" id="edit-m-photo-clear-btn" onclick="clearMemberPhoto('edit')" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-semibold transition">
+              Remove
+            </button>
+          </div>
+        </div>
         <div>
           <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
           <input type="text" id="edit-m-name" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-medium">

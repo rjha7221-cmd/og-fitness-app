@@ -737,6 +737,17 @@ function showMemberIdCard(memberId) {
   if (planEl) planEl.textContent = member.planName;
   if (expiryEl) expiryEl.textContent = member.expiryDate;
 
+  const cardPhotoEl = document.getElementById('card-member-photo');
+  const cardInitialsEl = document.getElementById('card-member-initials');
+  const mInitials = (member.name || 'M').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'M';
+  if (member.photo) {
+    if (cardPhotoEl) { cardPhotoEl.src = member.photo; cardPhotoEl.classList.remove('hidden'); }
+    if (cardInitialsEl) cardInitialsEl.classList.add('hidden');
+  } else {
+    if (cardPhotoEl) { cardPhotoEl.src = ''; cardPhotoEl.classList.add('hidden'); }
+    if (cardInitialsEl) { cardInitialsEl.textContent = mInitials; cardInitialsEl.classList.remove('hidden'); }
+  }
+
   const cardGymEl = document.getElementById('card-gym-name');
   const settings = getGymSettings();
   const gymName = settings.gymName || 'Our Gym';
@@ -931,6 +942,8 @@ function renderOnFloorTable() {
   const dedicatedContainer = document.getElementById('on-floor-container-dedicated');
 
   const attendance = getAttendance();
+  const membersList = getMembers();
+  const memberById = new Map(membersList.map(m => [m.id, m]));
   const onFloor = attendance.filter(a => a.date === TODAY_STR && !a.checkOutTime);
   const settings = getGymSettings();
   const autoCheckoutMins = parseInt(settings.autoCheckoutMinutes) || 90;
@@ -955,11 +968,13 @@ function renderOnFloorTable() {
         `;
       }
 
+      const floorMember = memberById.get(rec.memberId);
+      const floorPhoto = floorMember && floorMember.photo ? floorMember.photo : '';
       return `
     <div class="p-3.5 sm:p-4 rounded-xl bg-white hover:bg-slate-50/80 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition shadow-sm">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center font-bold text-emerald-700 text-xs shadow-sm flex-shrink-0">
-          ${rec.memberName.split(' ').map(n=>n[0]).join('')}
+        <div class="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 overflow-hidden flex items-center justify-center font-bold text-emerald-700 text-xs shadow-sm flex-shrink-0">
+          ${floorPhoto ? `<img src="${floorPhoto}" alt="${rec.memberName}" class="w-full h-full object-cover">` : rec.memberName.split(' ').map(n=>n[0]).join('').slice(0, 2).toUpperCase()}
         </div>
         <div>
           <div class="flex items-center gap-2 flex-wrap">
@@ -1194,8 +1209,15 @@ function renderMembersTable(
       <tr data-member-id="${m.id}" class="border-b border-slate-100 hover:bg-slate-50/80 transition">
         <td class="py-3.5 px-4 font-mono text-xs font-bold text-orange-600">${m.id}</td>
         <td class="py-3.5 px-4">
-          <div class="text-xs sm:text-sm font-bold text-slate-900">${m.name}</div>
-          <div class="text-[11px] text-slate-500 font-mono">+91 ${m.phone}</div>
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-full bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center text-[11px] font-bold text-orange-600 flex-shrink-0">
+              ${m.photo ? `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover">` : (m.name || 'M').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+            </div>
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-slate-900">${m.name}</div>
+              <div class="text-[11px] text-slate-500 font-mono">+91 ${m.phone}</div>
+            </div>
+          </div>
         </td>
         <td class="py-3.5 px-4">
           <div class="text-xs font-semibold text-slate-800">${m.planName}</div>
@@ -2056,6 +2078,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const feesTotal = !isNaN(parsedTotal) ? parsedTotal : (plan ? plan.price : 0);
       const parsedPaid = parseFloat(paidInput.value);
       const feesPaid = !isNaN(parsedPaid) ? parsedPaid : feesTotal;
+      const photo = document.getElementById('form-photo-data')?.value || '';
 
       const newMember = {
         id: newId,
@@ -2072,7 +2095,8 @@ document.addEventListener('DOMContentLoaded', () => {
         feesTotal,
         feesPaid,
         status: 'Active',
-        notes: ''
+        notes: '',
+        photo
       };
 
       members.unshift(newMember);
@@ -2111,6 +2135,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showNotification(`✅ Member ${name} registered successfully! ID: ${newId}`, 'success');
 
       newMemberForm.reset();
+      if (typeof clearMemberPhoto === 'function') clearMemberPhoto('add');
       if (joinDateInput) joinDateInput.value = TODAY_STR;
       updateExpiryDate();
 
@@ -4426,7 +4451,97 @@ async function handleCollectDueSubmit(e) {
   }
 }
 
-// --- 2. EDIT MEMBER DETAILS MODAL ---
+// --- 2. MEMBER PHOTO COMPRESSION & EDIT MEMBER MODAL ---
+
+const MEMBER_PHOTO_UI = {
+  add: {
+    dataId: 'form-photo-data',
+    previewId: 'form-photo-preview',
+    placeholderId: 'form-photo-placeholder',
+    clearBtnId: 'form-photo-clear-btn',
+    inputIds: ['form-photo-input', 'form-camera-input']
+  },
+  edit: {
+    dataId: 'edit-m-photo-data',
+    previewId: 'edit-m-photo-preview',
+    placeholderId: 'edit-m-photo-placeholder',
+    clearBtnId: 'edit-m-photo-clear-btn',
+    inputIds: ['edit-m-photo-input']
+  }
+};
+
+function _applyMemberPhotoUi(mode, dataUrl) {
+  const cfg = MEMBER_PHOTO_UI[mode];
+  if (!cfg) return;
+  const dataEl = document.getElementById(cfg.dataId);
+  const previewEl = document.getElementById(cfg.previewId);
+  const placeholderEl = document.getElementById(cfg.placeholderId);
+  const clearBtn = document.getElementById(cfg.clearBtnId);
+
+  if (dataEl) dataEl.value = dataUrl || '';
+  if (dataUrl) {
+    if (previewEl) { previewEl.src = dataUrl; previewEl.classList.remove('hidden'); }
+    if (placeholderEl) placeholderEl.classList.add('hidden');
+    if (clearBtn) clearBtn.classList.remove('hidden');
+  } else {
+    if (previewEl) { previewEl.src = ''; previewEl.classList.add('hidden'); }
+    if (placeholderEl) placeholderEl.classList.remove('hidden');
+    if (clearBtn) clearBtn.classList.add('hidden');
+  }
+}
+
+function clearMemberPhoto(mode) {
+  const cfg = MEMBER_PHOTO_UI[mode];
+  if (!cfg) return;
+  _applyMemberPhotoUi(mode, '');
+  cfg.inputIds.forEach(id => {
+    const inp = document.getElementById(id);
+    if (inp) inp.value = '';
+  });
+}
+
+function _compressImageFile(file, maxSize = 240, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Photo read failed'));
+    reader.onload = (ev) => {
+      const rawUrl = String(ev.target?.result || '');
+      if (typeof Image === 'undefined') return resolve(rawUrl);
+      const img = new Image();
+      img.onerror = () => resolve(rawUrl);
+      img.onload = () => {
+        try {
+          const ratio = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || maxSize) * ratio));
+          const h = Math.max(1, Math.round((img.height || maxSize) * ratio));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(rawUrl);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch (e) {
+          resolve(rawUrl);
+        }
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleMemberPhotoSelect(event, mode) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  try {
+    const compressed = await _compressImageFile(file, 240, 0.78);
+    _applyMemberPhotoUi(mode, compressed);
+    showNotification('📸 Member photo ready!', 'success');
+  } catch (err) {
+    showNotification('Photo load nahi ho payi. Kripya doosri image try karein.', 'warning');
+  }
+}
 
 function openEditMemberModal(memberId) {
   const member = getMembers().find(m => m.id === memberId);
@@ -4442,6 +4557,7 @@ function openEditMemberModal(memberId) {
   document.getElementById('edit-m-age').value = member.age || '';
   document.getElementById('edit-m-dob').value = member.dob || '';
   document.getElementById('edit-m-notes').value = member.notes || '';
+  _applyMemberPhotoUi('edit', member.photo || '');
 
   document.getElementById('edit-member-modal')?.classList.add('active');
 }
@@ -4459,6 +4575,7 @@ async function handleEditMemberSubmit(e) {
   const ageVal = document.getElementById('edit-m-age')?.value;
   const dob = document.getElementById('edit-m-dob')?.value || '';
   const notes = document.getElementById('edit-m-notes')?.value.trim() || '';
+  const photo = document.getElementById('edit-m-photo-data')?.value || '';
 
   if (!id || !name || !phone) {
     showNotification('Name aur Phone zaroori hai.', 'warning');
@@ -4476,7 +4593,8 @@ async function handleEditMemberSubmit(e) {
         gender,
         age: ageVal ? Number(ageVal) : '',
         dob,
-        notes
+        notes,
+        photo
       })
     });
     const data = await res.json();

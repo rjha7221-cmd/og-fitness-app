@@ -2046,7 +2046,8 @@ const server = http.createServer(async (req, res) => {
         gender: payload.gender !== undefined ? payload.gender : members[idx].gender,
         age: payload.age !== undefined ? (parseInt(payload.age) || members[idx].age) : members[idx].age,
         dob: payload.dob !== undefined ? payload.dob : members[idx].dob,
-        notes: payload.notes !== undefined ? payload.notes : members[idx].notes
+        notes: payload.notes !== undefined ? payload.notes : members[idx].notes,
+        photo: payload.photo !== undefined ? String(payload.photo || '') : (members[idx].photo || '')
       };
       members[idx] = updated;
       saveStoredMembers(gymId, members);
