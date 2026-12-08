@@ -111,7 +111,8 @@ class MongoStore {
       { col: 'attendance', file: 'attendance.json' },
       { col: 'expenses', file: 'expenses.json' },
       { col: 'payments', file: 'payments.json' },
-      { col: 'enquiries', file: 'enquiries.json' }
+      { col: 'enquiries', file: 'enquiries.json' },
+      { col: 'staff', file: 'staff.json' }
     ];
 
     const [leadDocs, tokenDocs, settingsDocs, ...arrayResults] = await Promise.all([
@@ -175,6 +176,7 @@ class MongoStore {
       if (ws.expenses) tasks.push(this.syncTenantArray('expenses', t.gymId, ws.expenses));
       if (ws.payments) tasks.push(this.syncTenantArray('payments', t.gymId, ws.payments));
       if (ws.enquiries) tasks.push(this.syncTenantArray('enquiries', t.gymId, ws.enquiries));
+      if (ws.staff) tasks.push(this.syncTenantArray('staff', t.gymId, ws.staff));
     }
     await Promise.all(tasks);
     console.log(` 🚀 Seeded initial ${tenants.length} gym workspaces into MongoDB "${this.dbName}".`);
@@ -244,7 +246,7 @@ class MongoStore {
     if (!this.connected || !this.db) return;
     await this.db.collection('tenants').deleteOne({ gymId });
     await this.db.collection('tenant_settings').deleteOne({ _id: gymId });
-    for (const col of ['members', 'attendance', 'expenses', 'payments', 'enquiries']) {
+    for (const col of ['members', 'attendance', 'expenses', 'payments', 'enquiries', 'staff']) {
       await this.db.collection(col).deleteMany({ gymId });
     }
   }

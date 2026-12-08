@@ -147,35 +147,41 @@ async function initializeDatabase() {
     }
   } catch (e) {}
 
-  try {
-    const resExp = await fetch('/api/expenses');
-    if (resExp.ok) {
-      const serverExp = await resExp.json();
-      if (Array.isArray(serverExp)) {
-        localStorage.setItem(tenantKey(DB_KEYS.EXPENSES), JSON.stringify(serverExp));
+  if (hasClientPermission('manageExpenses') || hasClientPermission('viewDailyReports')) {
+    try {
+      const resExp = await fetch('/api/expenses');
+      if (resExp.ok) {
+        const serverExp = await resExp.json();
+        if (Array.isArray(serverExp)) {
+          localStorage.setItem(tenantKey(DB_KEYS.EXPENSES), JSON.stringify(serverExp));
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
-  try {
-    const resPay = await fetch('/api/payments');
-    if (resPay.ok) {
-      const serverPay = await resPay.json();
-      if (Array.isArray(serverPay)) {
-        localStorage.setItem(tenantKey(DB_KEYS.PAYMENTS), JSON.stringify(serverPay));
+  if (hasClientPermission('viewDashboardRevenue') || hasClientPermission('viewDailyReports') || hasClientPermission('collectFees')) {
+    try {
+      const resPay = await fetch('/api/payments');
+      if (resPay.ok) {
+        const serverPay = await resPay.json();
+        if (Array.isArray(serverPay)) {
+          localStorage.setItem(tenantKey(DB_KEYS.PAYMENTS), JSON.stringify(serverPay));
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
-  try {
-    const resEnq = await fetch('/api/enquiries');
-    if (resEnq.ok) {
-      const serverEnq = await resEnq.json();
-      if (Array.isArray(serverEnq)) {
-        localStorage.setItem(tenantKey(DB_KEYS.ENQUIRIES), JSON.stringify(serverEnq));
+  if (hasClientPermission('manageEnquiries') || hasClientPermission('viewMembers')) {
+    try {
+      const resEnq = await fetch('/api/enquiries');
+      if (resEnq.ok) {
+        const serverEnq = await resEnq.json();
+        if (Array.isArray(serverEnq)) {
+          localStorage.setItem(tenantKey(DB_KEYS.ENQUIRIES), JSON.stringify(serverEnq));
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
 
   updateLiveDateHeaders();
 }
@@ -1243,27 +1249,32 @@ function renderMembersTable(
         </td>
         <td class="py-3.5 px-4 text-right">
           <div class="flex items-center justify-end gap-1.5">
+            ${hasClientPermission('collectFees') ? `
             <button onclick="openRenewDueModal('${m.id}', '${due > 0 ? 'due' : 'renew'}')" title="Renew Plan / Collect Due" class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-arrows-rotate text-xs"></i>
-            </button>
+            </button>` : ''}
+            ${hasClientPermission('addEditMembers') ? `
             <button onclick="openEditMemberModal('${m.id}')" title="Edit Member" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-pen-to-square text-xs"></i>
-            </button>
+            </button>` : ''}
             <button onclick="showMemberIdCard('${m.id}')" title="View Pass & QR" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-orange-50 hover:text-orange-600 text-slate-600 border border-slate-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-qrcode text-xs"></i>
             </button>
+            ${hasClientPermission('collectFees') ? `
             <button onclick="openReceiptModal('${m.id}')" title="Fees Receipt / WhatsApp Bill" class="w-8 h-8 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-receipt text-xs"></i>
-            </button>
+            </button>` : ''}
             <button onclick="sendWhatsAppReminder('${m.id}')" title="Send WhatsApp Message" class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-brands fa-whatsapp text-sm"></i>
             </button>
+            ${hasClientPermission('manageAttendance') ? `
             <button onclick="punchAttendance('${m.id}')" title="Punch In/Out" class="w-8 h-8 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-fingerprint text-xs"></i>
-            </button>
+            </button>` : ''}
+            ${hasClientPermission('deleteMembers') ? `
             <button onclick="openDeleteMemberModal('${m.id}')" title="Gym chhod kar gaye / Delete Member" class="w-8 h-8 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-trash-can text-xs"></i>
-            </button>
+            </button>` : ''}
           </div>
         </td>
       </tr>
@@ -1753,11 +1764,19 @@ function applyGymSettings(s) {
 
   // Update UI Elements across dashboard
   const activeSess = getGymSession();
-  const displayOwnerName = (s.ownerName && s.ownerName !== 'Gym Owner' ? s.ownerName : (activeSess?.ownerName || s.ownerName || 'Gym Owner')).trim();
+  const activeUser = activeSess?.user;
+  const fallbackOwner = (s.ownerName && s.ownerName !== 'Gym Owner' ? s.ownerName : (activeSess?.ownerName || s.ownerName || 'Gym Owner')).trim();
+  const displayOwnerName = (activeUser && !activeUser.isOwner && activeUser.name) ? activeUser.name.trim() : fallbackOwner;
   const initials = (displayOwnerName || 'GO').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase() || 'GO';
 
   const welcomeHeading = document.getElementById('welcome-owner-heading');
   if (welcomeHeading) welcomeHeading.textContent = `Welcome, ${displayOwnerName}`;
+
+  const rolePill = document.getElementById('header-role-pill');
+  const roleLabel = (activeUser && !activeUser.isOwner)
+    ? (activeUser.roleLabel || activeUser.role || 'Staff').replace(/\s*\(.*/, '')
+    : 'Gym Owner';
+  if (rolePill) rolePill.textContent = roleLabel;
 
   // Sidebar
   const sbInitials = document.getElementById('sidebar-user-initials');
@@ -1766,7 +1785,7 @@ function applyGymSettings(s) {
   const sbBrand = document.getElementById('sidebar-gym-brand');
 
   if (sbName) sbName.textContent = displayOwnerName;
-  if (sbBrand) sbBrand.textContent = `${s.gymName || activeSess?.gymName || 'GymDesk'} Owner`;
+  if (sbBrand) sbBrand.textContent = `${s.gymName || activeSess?.gymName || 'GymDesk'} • ${roleLabel}`;
 
   // Header
   const hdInitials = document.getElementById('header-user-initials');
@@ -4111,9 +4130,12 @@ async function startWorkspaceRuntime() {
       gymName: (cachedSettings.gymName && cachedSettings.gymName !== 'My Fitness Club') ? cachedSettings.gymName : (sess.gymName || cachedSettings.gymName)
     });
   }
+  await syncCurrentUserPermissions();
+  applyUserRolePermissions();
   await initializeDatabase();
   await loadGymSettings();
   renderAllViews();
+  loadStaffUsers();
   initRealtimeSync();
   setupDeskStandeeQr();
 }
@@ -4186,7 +4208,8 @@ async function handleGymLoginSubmit(e) {
       email: data.tenant.email,
       username: data.tenant.username,
       licenseKey: data.tenant.licenseKey,
-      isDemo: !!data.tenant.isDemo
+      isDemo: !!data.tenant.isDemo,
+      user: data.user || { isOwner: true, name: data.tenant.ownerName, role: 'owner', roleLabel: 'Owner (Full Access)' }
     });
 
     hideAuthOverlay();
@@ -5049,6 +5072,309 @@ function submitPrivacyPinUnlock(e) {
 function closePrivacyPinModal() {
   document.getElementById('privacy-pin-modal')?.classList.remove('active');
   pendingPrivacyTab = null;
+}
+
+// --- 6. USER ROLES, PERMISSIONS (RBAC) & STAFF MANAGEMENT ---
+
+const RBAC_PERMISSION_DEFS = [
+  { key: 'viewDashboardRevenue', label: 'Dashboard Revenue & Dues dekhein' },
+  { key: 'viewMembers', label: 'Members Directory dekhein' },
+  { key: 'addEditMembers', label: 'New Member Add / Edit karein' },
+  { key: 'deleteMembers', label: 'Members Delete karein' },
+  { key: 'collectFees', label: 'Fees Renew & Pending Due Collect karein' },
+  { key: 'manageAttendance', label: 'Attendance Punch & Clear Floor' },
+  { key: 'manageEnquiries', label: 'Walk-In Enquiries manage karein' },
+  { key: 'manageDietPlans', label: 'Diet & Workout Plans bhejein' },
+  { key: 'viewDailyReports', label: 'Daily Reports & CSV/PDF dekhein' },
+  { key: 'manageExpenses', label: 'Expenses & Net Profit manage karein' },
+  { key: 'manageSettings', label: 'Gym Settings & Profile badlein' },
+  { key: 'manageStaff', label: 'Staff Users & Roles manage karein' }
+];
+
+const CLIENT_ROLE_PRESETS = {
+  manager: {
+    label: 'Gym Manager',
+    badgeClass: 'bg-sky-100 text-sky-800 border-sky-200',
+    permissions: {
+      viewDashboardRevenue: true, viewMembers: true, addEditMembers: true, deleteMembers: false,
+      collectFees: true, manageAttendance: true, manageEnquiries: true, manageDietPlans: true,
+      viewDailyReports: true, manageExpenses: false, manageSettings: false, manageStaff: false
+    }
+  },
+  receptionist: {
+    label: 'Receptionist / Front Desk',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    permissions: {
+      viewDashboardRevenue: false, viewMembers: true, addEditMembers: true, deleteMembers: false,
+      collectFees: true, manageAttendance: true, manageEnquiries: true, manageDietPlans: false,
+      viewDailyReports: false, manageExpenses: false, manageSettings: false, manageStaff: false
+    }
+  },
+  trainer: {
+    label: 'Trainer / Coach',
+    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+    permissions: {
+      viewDashboardRevenue: false, viewMembers: true, addEditMembers: false, deleteMembers: false,
+      collectFees: false, manageAttendance: true, manageEnquiries: false, manageDietPlans: true,
+      viewDailyReports: false, manageExpenses: false, manageSettings: false, manageStaff: false
+    }
+  },
+  accountant: {
+    label: 'Accountant (Reports & Expenses)',
+    badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
+    permissions: {
+      viewDashboardRevenue: true, viewMembers: true, addEditMembers: false, deleteMembers: false,
+      collectFees: false, manageAttendance: false, manageEnquiries: false, manageDietPlans: false,
+      viewDailyReports: true, manageExpenses: true, manageSettings: false, manageStaff: false
+    }
+  }
+};
+
+const TAB_PERMISSION_MAP = {
+  'dashboard': null,
+  'members-sheet': 'viewMembers',
+  'new-member': 'addEditMembers',
+  'enquiries': 'manageEnquiries',
+  'floor-roster': 'manageAttendance',
+  'expiry': ['addEditMembers', 'collectFees', 'manageEnquiries'],
+  'daily-report': 'viewDailyReports',
+  'diet-plans': 'manageDietPlans',
+  'expenses': 'manageExpenses',
+  'settings': 'manageSettings'
+};
+
+function hasClientPermission(permKey) {
+  const sess = getGymSession();
+  const user = sess?.user;
+  if (!user || user.isOwner || user.role === 'owner') return true;
+  return !!(user.permissions && user.permissions[permKey]);
+}
+
+function canAccessTab(tabId) {
+  const req = TAB_PERMISSION_MAP[tabId];
+  if (!req) return true;
+  if (Array.isArray(req)) return req.some(k => hasClientPermission(k));
+  return hasClientPermission(req);
+}
+
+async function syncCurrentUserPermissions() {
+  try {
+    const res = await fetch('/api/auth/me');
+    if (res.ok) {
+      const data = await res.json();
+      if (data.success && data.user) {
+        const sess = getGymSession();
+        if (sess) {
+          sess.user = data.user;
+          setGymSession(sess);
+        }
+      }
+    }
+  } catch (e) {}
+}
+
+function applyUserRolePermissions() {
+  document.querySelectorAll('[data-tab-btn]').forEach(btn => {
+    const tabId = btn.getAttribute('data-tab-btn');
+    btn.classList.toggle('hidden', !canAccessTab(tabId));
+  });
+  document.querySelectorAll('[data-mobile-tab-btn]').forEach(btn => {
+    const tabId = btn.getAttribute('data-mobile-tab-btn');
+    btn.classList.toggle('hidden', !canAccessTab(tabId));
+  });
+
+  const addBtn = document.getElementById('header-add-member-btn');
+  if (addBtn) addBtn.classList.toggle('hidden', !hasClientPermission('addEditMembers'));
+
+  const revCard = document.getElementById('metric-revenue-card');
+  if (revCard) revCard.classList.toggle('hidden', !hasClientPermission('viewDashboardRevenue'));
+
+  const duesCard = document.getElementById('dashboard-dues-card');
+  if (duesCard) duesCard.classList.toggle('hidden', !(hasClientPermission('viewDashboardRevenue') || hasClientPermission('collectFees')));
+
+  const staffCard = document.getElementById('settings-staff-card');
+  if (staffCard) staffCard.classList.toggle('hidden', !hasClientPermission('manageStaff'));
+
+  const secCard = document.getElementById('settings-security-card');
+  const sess = getGymSession();
+  if (secCard && sess?.user && !sess.user.isOwner) {
+    secCard.classList.add('hidden');
+  }
+}
+
+let cachedStaffUsers = [];
+
+async function loadStaffUsers() {
+  const listEl = document.getElementById('staff-users-list');
+  if (!listEl || !hasClientPermission('manageStaff')) return;
+  try {
+    const res = await fetch('/api/staff');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.staff)) {
+      cachedStaffUsers = data.staff;
+      renderStaffUsersList();
+    }
+  } catch (e) {}
+}
+
+function renderStaffUsersList() {
+  const listEl = document.getElementById('staff-users-list');
+  if (!listEl) return;
+
+  if (!cachedStaffUsers.length) {
+    listEl.innerHTML = `
+      <div class="text-center py-6 text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
+        Abhi koi staff account nahi bana hai. Upar "Add Staff User" dabakar Manager, Receptionist ya Trainer jodein.
+      </div>`;
+    return;
+  }
+
+  listEl.innerHTML = cachedStaffUsers.map(st => {
+    const preset = CLIENT_ROLE_PRESETS[st.role] || { label: st.role, badgeClass: 'bg-slate-100 text-slate-700 border-slate-200' };
+    const isDisabled = st.status === 'Disabled';
+    const perms = st.permissions || {};
+    const enabledCount = Object.values(perms).filter(Boolean).length;
+    return `
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isDisabled ? 'opacity-60' : ''}">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-900 text-sm">${_escHtml(st.name)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${preset.badgeClass}">${_escHtml(preset.label)}</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isDisabled ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${_escHtml(st.status || 'Active')}</span>
+          </div>
+          <div class="text-[11px] text-slate-500 font-mono truncate">${_escHtml(st.email)}${st.phone ? ' • +91 ' + _escHtml(st.phone) : ''} • ${enabledCount} Permissions Active</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button type="button" onclick="openStaffUserModal('${st.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition">
+            <i class="fa-solid fa-pen-to-square mr-1"></i>Edit
+          </button>
+          <button type="button" onclick="toggleStaffStatus('${st.id}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold transition">
+            ${isDisabled ? 'Enable' : 'Disable'}
+          </button>
+          <button type="button" onclick="deleteStaffUser('${st.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-semibold transition">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function _renderPermissionCheckboxes(permsObj) {
+  const grid = document.getElementById('staff-permissions-grid');
+  if (!grid) return;
+  grid.innerHTML = RBAC_PERMISSION_DEFS.map(p => `
+    <label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-slate-200 cursor-pointer hover:border-orange-300">
+      <input type="checkbox" data-perm-key="${p.key}" ${permsObj && permsObj[p.key] ? 'checked' : ''} class="w-4 h-4 text-orange-600 rounded border-slate-300">
+      <span class="text-[11px] font-medium text-slate-700 leading-tight">${p.label}</span>
+    </label>
+  `).join('');
+}
+
+function onStaffRolePresetChange(roleKey) {
+  const preset = CLIENT_ROLE_PRESETS[roleKey] || CLIENT_ROLE_PRESETS.receptionist;
+  _renderPermissionCheckboxes(preset.permissions);
+}
+
+function openStaffUserModal(staffId = '') {
+  const errEl = document.getElementById('staff-form-error');
+  if (errEl) errEl.classList.add('hidden');
+  const existing = staffId ? cachedStaffUsers.find(s => s.id === staffId) : null;
+
+  document.getElementById('staff-modal-title').textContent = existing ? 'Edit Staff Account & Permissions' : 'Add Staff User';
+  document.getElementById('staff-form-id').value = existing ? existing.id : '';
+  document.getElementById('staff-form-name').value = existing ? (existing.name || '') : '';
+  document.getElementById('staff-form-phone').value = existing ? (existing.phone || '') : '';
+  document.getElementById('staff-form-email').value = existing ? (existing.email || '') : '';
+  document.getElementById('staff-form-password').value = '';
+  document.getElementById('staff-form-password').required = !existing;
+  document.getElementById('staff-form-pass-label').textContent = existing ? 'New Password (blank = unchanged)' : 'Password *';
+  const roleVal = existing ? (existing.role || 'receptionist') : 'receptionist';
+  document.getElementById('staff-form-role').value = roleVal;
+  document.getElementById('staff-form-status').value = existing ? (existing.status || 'Active') : 'Active';
+
+  const perms = existing?.permissions || (CLIENT_ROLE_PRESETS[roleVal] || CLIENT_ROLE_PRESETS.receptionist).permissions;
+  _renderPermissionCheckboxes(perms);
+  document.getElementById('staff-user-modal')?.classList.add('active');
+}
+
+function closeStaffUserModal() {
+  document.getElementById('staff-user-modal')?.classList.remove('active');
+}
+
+async function handleStaffUserSubmit(e) {
+  e.preventDefault();
+  const id = document.getElementById('staff-form-id')?.value.trim();
+  const name = document.getElementById('staff-form-name')?.value.trim();
+  const phone = document.getElementById('staff-form-phone')?.value.trim();
+  const email = document.getElementById('staff-form-email')?.value.trim();
+  const password = document.getElementById('staff-form-password')?.value.trim();
+  const role = document.getElementById('staff-form-role')?.value || 'receptionist';
+  const status = document.getElementById('staff-form-status')?.value || 'Active';
+  const errEl = document.getElementById('staff-form-error');
+  if (errEl) errEl.classList.add('hidden');
+
+  const permissions = {};
+  document.querySelectorAll('#staff-permissions-grid [data-perm-key]').forEach(cb => {
+    permissions[cb.getAttribute('data-perm-key')] = !!cb.checked;
+  });
+
+  try {
+    const endpoint = id ? '/api/staff/update' : '/api/staff';
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, phone, email, password, role, status, permissions })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Save failed');
+
+    closeStaffUserModal();
+    await loadStaffUsers();
+    showNotification(id ? '✅ Staff permissions update ho gaye!' : '✅ Naya Staff account create ho gaya!', 'success');
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    }
+  }
+}
+
+async function toggleStaffStatus(staffId) {
+  const st = cachedStaffUsers.find(s => s.id === staffId);
+  if (!st) return;
+  const nextStatus = st.status === 'Disabled' ? 'Active' : 'Disabled';
+  try {
+    const res = await fetch('/api/staff/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: staffId, status: nextStatus })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
+    await loadStaffUsers();
+    showNotification(`Staff ${st.name} ab ${nextStatus} hai.`, 'info');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+async function deleteStaffUser(staffId) {
+  if (!confirm('Kya aap is staff user account ko permanently delete karna chahte hain?')) return;
+  try {
+    const res = await fetch('/api/staff/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: staffId })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
+    await loadStaffUsers();
+    showNotification('🗑️ Staff user delete ho gaya.', 'info');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
 }
 
 

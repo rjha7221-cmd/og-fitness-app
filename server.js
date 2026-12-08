@@ -380,7 +380,8 @@ function getTenantPaths(gymId) {
     expensesFile: path.join(dir, 'expenses.json'),
     settingsFile: path.join(dir, 'settings.json'),
     paymentsFile: path.join(dir, 'payments.json'),
-    enquiriesFile: path.join(dir, 'enquiries.json')
+    enquiriesFile: path.join(dir, 'enquiries.json'),
+    staffFile: path.join(dir, 'staff.json')
   };
 }
 
@@ -654,7 +655,7 @@ function resolveTenantId(req, parsedUrl) {
   const token = extractToken(req, parsedUrl);
   if (token) {
     const payload = verifyAuthToken(token, getSaasConfig().jwtSecret);
-    if (payload && payload.role === 'owner' && payload.gymId) {
+    if (payload && (payload.role === 'owner' || payload.role === 'staff') && payload.gymId) {
       return sanitizeGymId(payload.gymId);
     }
   }
@@ -822,6 +823,126 @@ function saveStoredEnquiries(gymId, enquiries) {
   const p = getTenantPaths(gymId);
   fs.writeFileSync(p.enquiriesFile, JSON.stringify(enquiries, null, 2), 'utf8');
   mongoStore.enqueue(`enquiries:${p.gymId}`, () => mongoStore.syncTenantArray('enquiries', p.gymId, enquiries));
+}
+
+// Role Presets & Per-Tenant Staff Users (RBAC)
+const ROLE_PRESETS = {
+  owner: {
+    label: 'Owner (Full Access)',
+    permissions: {
+      viewDashboardRevenue: true,
+      viewMembers: true,
+      addEditMembers: true,
+      deleteMembers: true,
+      collectFees: true,
+      manageAttendance: true,
+      manageEnquiries: true,
+      manageDietPlans: true,
+      viewDailyReports: true,
+      manageExpenses: true,
+      manageSettings: true,
+      manageStaff: true
+    }
+  },
+  manager: {
+    label: 'Gym Manager',
+    permissions: {
+      viewDashboardRevenue: true,
+      viewMembers: true,
+      addEditMembers: true,
+      deleteMembers: false,
+      collectFees: true,
+      manageAttendance: true,
+      manageEnquiries: true,
+      manageDietPlans: true,
+      viewDailyReports: true,
+      manageExpenses: false,
+      manageSettings: false,
+      manageStaff: false
+    }
+  },
+  receptionist: {
+    label: 'Receptionist / Front Desk',
+    permissions: {
+      viewDashboardRevenue: false,
+      viewMembers: true,
+      addEditMembers: true,
+      deleteMembers: false,
+      collectFees: true,
+      manageAttendance: true,
+      manageEnquiries: true,
+      manageDietPlans: false,
+      viewDailyReports: false,
+      manageExpenses: false,
+      manageSettings: false,
+      manageStaff: false
+    }
+  },
+  trainer: {
+    label: 'Trainer / Coach',
+    permissions: {
+      viewDashboardRevenue: false,
+      viewMembers: true,
+      addEditMembers: false,
+      deleteMembers: false,
+      collectFees: false,
+      manageAttendance: true,
+      manageEnquiries: false,
+      manageDietPlans: true,
+      viewDailyReports: false,
+      manageExpenses: false,
+      manageSettings: false,
+      manageStaff: false
+    }
+  },
+  accountant: {
+    label: 'Accountant (Audit & Reports)',
+    permissions: {
+      viewDashboardRevenue: true,
+      viewMembers: true,
+      addEditMembers: false,
+      deleteMembers: false,
+      collectFees: false,
+      manageAttendance: false,
+      manageEnquiries: false,
+      manageDietPlans: false,
+      viewDailyReports: true,
+      manageExpenses: true,
+      manageSettings: false,
+      manageStaff: false
+    }
+  }
+};
+
+function normalizePermissionsForRole(roleKey, customPermissions) {
+  const safeRole = ROLE_PRESETS[roleKey] ? roleKey : 'receptionist';
+  const base = { ...ROLE_PRESETS[safeRole].permissions };
+  if (customPermissions && typeof customPermissions === 'object') {
+    Object.keys(ROLE_PRESETS.owner.permissions).forEach(k => {
+      if (typeof customPermissions[k] === 'boolean') base[k] = customPermissions[k];
+    });
+  }
+  return base;
+}
+
+function getStoredStaff(gymId) {
+  const p = getTenantPaths(gymId);
+  if (fs.existsSync(p.staffFile)) {
+    try { return JSON.parse(fs.readFileSync(p.staffFile, 'utf8')); } catch (e) {}
+  }
+  return [];
+}
+
+function saveStoredStaff(gymId, staffList) {
+  const p = getTenantPaths(gymId);
+  fs.writeFileSync(p.staffFile, JSON.stringify(staffList, null, 2), 'utf8');
+  mongoStore.enqueue(`staff:${p.gymId}`, () => mongoStore.syncTenantArray('staff', p.gymId, staffList));
+}
+
+function sanitizeStaffForPublic(s) {
+  if (!s) return null;
+  const { passwordHash, ...safe } = s;
+  return safe;
 }
 
 // ==========================================
@@ -1007,10 +1128,49 @@ function verifyTenantAuth(req, parsedUrl, gymId) {
   const cfg = getSaasConfig();
   const token = extractToken(req, parsedUrl);
   const payload = verifyAuthToken(token, cfg.jwtSecret);
-  if (payload && payload.role === 'owner' && payload.gymId === gymId && !payload.isDemo) {
-    return payload;
+  if (!payload || payload.gymId !== gymId || payload.isDemo) return null;
+
+  if (payload.role === 'owner') {
+    const tenant = getTenantRecord(gymId);
+    return {
+      ...payload,
+      isOwner: true,
+      staffRole: 'owner',
+      actorName: tenant ? tenant.ownerName : 'Owner',
+      permissions: { ...ROLE_PRESETS.owner.permissions }
+    };
   }
+
+  if (payload.role === 'staff' && payload.staffId) {
+    const staffUser = getStoredStaff(gymId).find(s => s.id === payload.staffId);
+    if (!staffUser || staffUser.status === 'Disabled') return null;
+    return {
+      ...payload,
+      isOwner: false,
+      staffRole: staffUser.role || 'receptionist',
+      actorName: staffUser.name || 'Staff',
+      permissions: normalizePermissionsForRole(staffUser.role, staffUser.permissions)
+    };
+  }
+
   return null;
+}
+
+function hasPermission(auth, permKey) {
+  if (!auth) return false;
+  if (auth.isOwner || auth.role === 'owner') return true;
+  return !!(auth.permissions && auth.permissions[permKey]);
+}
+
+function requirePermission(res, auth, permKeys, customMsg) {
+  const keys = Array.isArray(permKeys) ? permKeys : [permKeys];
+  if (keys.some(k => hasPermission(auth, k))) return true;
+  sendJson(res, 403, {
+    success: false,
+    code: 'FORBIDDEN',
+    error: customMsg || '⛔ Aapke role ko is action ki permission nahi hai. Owner se contact karein.'
+  });
+  return false;
 }
 
 function generateLicenseKey() {
@@ -1241,7 +1401,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // Real Gym Owner Login (Email + Password; backward-compatible fallback on Username / Phone / License Key)
+  // Real Gym Owner & Staff Login (Email/Username + Password)
   if (pathname === '/api/auth/gym-login' && req.method === 'POST') {
     try {
       const { email, identifier, password, isDemoLaunch } = await readJsonBody(req);
@@ -1252,10 +1412,11 @@ const server = http.createServer(async (req, res) => {
       const tenants = getTenants();
 
       const loginId = email || identifier;
+      const cleanId = String(loginId || '').trim().toLowerCase();
+      const cleanDigits = cleanId.replace(/\D/g, '');
+
       let tenant = null;
-      if (loginId) {
-        const cleanId = String(loginId).trim().toLowerCase();
-        const cleanDigits = cleanId.replace(/\D/g, '');
+      if (cleanId) {
         tenant = tenants.find(t =>
           (t.email && t.email.toLowerCase() === cleanId) ||
           (t.username && t.username.toLowerCase() === cleanId) ||
@@ -1265,35 +1426,102 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
-      if (!tenant) {
+      if (tenant) {
+        if (tenant.isDemo) {
+          return sendJson(res, 403, { success: false, error: 'Public Demo disable hai. 7-Day Free Trial ya apna Gym Account ID use karein.' });
+        }
+        if (!password || !verifyPassword(password, tenant.passwordHash)) {
+          return sendJson(res, 401, { success: false, error: 'Galat Password! Kripya sahi password daalein.' });
+        }
+
+        const token = createAuthToken({
+          role: 'owner',
+          gymId: tenant.gymId,
+          username: tenant.username || tenant.gymId,
+          isDemo: !!tenant.isDemo
+        }, cfg.jwtSecret, 7);
+
+        const daysRemaining = getDaysDiff(tenant.expiryDate);
+        const isExpired = !tenant.isDemo && daysRemaining < 0;
+
+        return sendJson(res, 200, {
+          success: true,
+          token,
+          tenant: sanitizeTenantForPublicResponse(tenant),
+          user: {
+            isOwner: true,
+            name: tenant.ownerName,
+            email: tenant.email,
+            role: 'owner',
+            roleLabel: ROLE_PRESETS.owner.label,
+            permissions: { ...ROLE_PRESETS.owner.permissions }
+          },
+          daysRemaining,
+          isExpired,
+          isSuspended: tenant.status === 'Suspended',
+          sellerInfo: getPublicSellerInfo()
+        });
+      }
+
+      // Check Staff Sub-Accounts across non-demo gyms
+      let matchedStaff = null;
+      let matchedGym = null;
+      if (cleanId) {
+        for (const t of tenants) {
+          if (t.isDemo) continue;
+          const staffList = getStoredStaff(t.gymId);
+          const found = staffList.find(s =>
+            (s.email && s.email.toLowerCase() === cleanId) ||
+            (s.username && s.username.toLowerCase() === cleanId)
+          );
+          if (found) {
+            matchedStaff = found;
+            matchedGym = t;
+            break;
+          }
+        }
+      }
+
+      if (!matchedStaff || !matchedGym) {
         return sendJson(res, 401, { success: false, error: 'Invalid Email ID! Registered Email check karein ya naya Trial account banayein.' });
       }
-
-      if (tenant.isDemo) {
-        return sendJson(res, 403, { success: false, error: 'Public Demo disable hai. 7-Day Free Trial ya apna Gym Account ID use karein.' });
+      if (matchedStaff.status === 'Disabled') {
+        return sendJson(res, 403, { success: false, error: 'Aapka staff account disable kar diya gaya hai. Gym Owner se contact karein.' });
       }
-
-      if (!password || !verifyPassword(password, tenant.passwordHash)) {
+      if (!password || !verifyPassword(password, matchedStaff.passwordHash)) {
         return sendJson(res, 401, { success: false, error: 'Galat Password! Kripya sahi password daalein.' });
       }
 
+      const staffPerms = normalizePermissionsForRole(matchedStaff.role, matchedStaff.permissions);
       const token = createAuthToken({
-        role: 'owner',
-        gymId: tenant.gymId,
-        username: tenant.username || tenant.gymId,
-        isDemo: !!tenant.isDemo
+        role: 'staff',
+        gymId: matchedGym.gymId,
+        staffId: matchedStaff.id,
+        staffRole: matchedStaff.role || 'receptionist',
+        staffName: matchedStaff.name,
+        username: matchedStaff.username || matchedStaff.email,
+        isDemo: false
       }, cfg.jwtSecret, 7);
 
-      const daysRemaining = getDaysDiff(tenant.expiryDate);
-      const isExpired = !tenant.isDemo && daysRemaining < 0;
+      const daysRemaining = getDaysDiff(matchedGym.expiryDate);
+      const isExpired = daysRemaining < 0;
 
       return sendJson(res, 200, {
         success: true,
         token,
-        tenant: sanitizeTenantForPublicResponse(tenant),
+        tenant: sanitizeTenantForPublicResponse(matchedGym),
+        user: {
+          isOwner: false,
+          staffId: matchedStaff.id,
+          name: matchedStaff.name,
+          email: matchedStaff.email,
+          role: matchedStaff.role || 'receptionist',
+          roleLabel: (ROLE_PRESETS[matchedStaff.role] || ROLE_PRESETS.receptionist).label,
+          permissions: staffPerms
+        },
         daysRemaining,
         isExpired,
-        isSuspended: tenant.status === 'Suspended',
+        isSuspended: matchedGym.status === 'Suspended',
         sellerInfo: getPublicSellerInfo()
       });
     } catch (err) {
@@ -1301,10 +1529,27 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Get live authenticated user profile & permissions
+  if (pathname === '/api/auth/me' && req.method === 'GET') {
+    const auth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!auth) return sendJson(res, 401, { success: false, error: 'Unauthorized' });
+    return sendJson(res, 200, {
+      success: true,
+      user: {
+        isOwner: !!auth.isOwner,
+        staffId: auth.staffId || null,
+        name: auth.actorName || 'User',
+        role: auth.staffRole || 'owner',
+        roleLabel: (ROLE_PRESETS[auth.staffRole] || ROLE_PRESETS.owner).label,
+        permissions: auth.permissions || ROLE_PRESETS.owner.permissions
+      }
+    });
+  }
+
   // Change Gym Owner Username / Password inside CRM Settings
   if (pathname === '/api/auth/change-password' && req.method === 'POST') {
     const auth = verifyTenantAuth(req, parsedUrl, gymId);
-    if (!auth || auth.isDemo) {
+    if (!auth || !auth.isOwner || auth.isDemo) {
       return sendJson(res, 403, { success: false, error: 'Sirf registered gym owners apna password badal sakte hain.' });
     }
     try {
@@ -1932,6 +2177,7 @@ const server = http.createServer(async (req, res) => {
       }
       return sendJson(res, 401, { success: false, error: 'Unauthorized: Login required' });
     }
+    if (!requirePermission(res, auth, ['viewMembers', 'addEditMembers', 'collectFees', 'manageAttendance', 'manageDietPlans', 'viewDailyReports'])) return;
     return sendJson(res, 200, members);
   }
 
@@ -1943,6 +2189,10 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 200, { gymName: settings.gymName, address: settings.address });
       }
       return sendJson(res, 401, { success: false, error: 'Unauthorized: Login required' });
+    }
+    if (!hasPermission(auth, 'manageSettings')) {
+      const safeWa = settings.whatsapp ? { autoSendEnabled: settings.whatsapp.autoSendEnabled, sendHour: settings.whatsapp.sendHour } : {};
+      return sendJson(res, 200, { ...settings, privacyPin: '', whatsapp: safeWa });
     }
     return sendJson(res, 200, settings);
   }
@@ -1980,7 +2230,7 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  // All remaining tenant CRM routes require Owner Auth + Active Subscription
+  // All remaining tenant CRM routes require Owner/Staff Auth + Active Subscription
   const isProtectedTenantRoute =
     pathname.startsWith('/api/members') ||
     pathname.startsWith('/api/attendance') ||
@@ -1988,11 +2238,13 @@ const server = http.createServer(async (req, res) => {
     pathname.startsWith('/api/payments') ||
     pathname.startsWith('/api/enquiries') ||
     pathname.startsWith('/api/settings') ||
-    pathname.startsWith('/api/whatsapp');
+    pathname.startsWith('/api/whatsapp') ||
+    pathname.startsWith('/api/staff');
 
+  let tenantAuth = null;
   if (isProtectedTenantRoute) {
-    const auth = verifyTenantAuth(req, parsedUrl, gymId);
-    if (!auth) {
+    tenantAuth = verifyTenantAuth(req, parsedUrl, gymId);
+    if (!tenantAuth) {
       return sendJson(res, 401, { success: false, error: 'Session invalid ya expired. Kripya login karein.' });
     }
     const access = isTenantAccessAllowed(gymId);
@@ -2001,9 +2253,131 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Staff Users & Role Permissions CRUD (Owner / manageStaff only)
+  if (pathname === '/api/staff' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, 'manageStaff')) return;
+    return sendJson(res, 200, {
+      success: true,
+      staff: getStoredStaff(gymId).map(sanitizeStaffForPublic),
+      rolePresets: ROLE_PRESETS
+    });
+  }
+
+  if (pathname === '/api/staff' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageStaff')) return;
+    try {
+      const payload = await readJsonBody(req);
+      const name = String(payload.name || '').trim();
+      const email = String(payload.email || '').trim().toLowerCase();
+      const phone = String(payload.phone || '').replace(/\D/g, '').slice(-10);
+      const password = String(payload.password || '').trim();
+      const role = ROLE_PRESETS[payload.role] && payload.role !== 'owner' ? payload.role : 'receptionist';
+
+      if (!name || !email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { success: false, error: 'Staff ka naam aur valid Email Address zaroori hai.' });
+      }
+      if (!password || password.length < 4) {
+        return sendJson(res, 400, { success: false, error: 'Password kam se kam 4 characters ka hona chahiye.' });
+      }
+
+      // Check duplicate email against all gym owners and all staff accounts
+      const allTenants = getTenants();
+      if (allTenants.some(t => (t.email || '').toLowerCase() === email)) {
+        return sendJson(res, 409, { success: false, error: 'Ye email kisi Gym Owner account me registered hai.' });
+      }
+      for (const t of allTenants) {
+        if (getStoredStaff(t.gymId).some(s => (s.email || '').toLowerCase() === email)) {
+          return sendJson(res, 409, { success: false, error: 'Ye email pehle se kisi staff account me registered hai.' });
+        }
+      }
+
+      const staffList = getStoredStaff(gymId);
+      const newStaff = {
+        id: 'st-' + Date.now(),
+        name,
+        email,
+        username: email,
+        phone,
+        role,
+        permissions: normalizePermissionsForRole(role, payload.permissions),
+        passwordHash: hashPassword(password),
+        status: 'Active',
+        createdAt: getTodayStrIST()
+      };
+      staffList.unshift(newStaff);
+      saveStoredStaff(gymId, staffList);
+      return sendJson(res, 200, { success: true, staff: sanitizeStaffForPublic(newStaff) });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/staff/update' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageStaff')) return;
+    try {
+      const payload = await readJsonBody(req);
+      const staffList = getStoredStaff(gymId);
+      const idx = staffList.findIndex(s => s.id === payload.id);
+      if (idx === -1) return sendJson(res, 404, { success: false, error: 'Staff user nahi mila.' });
+
+      const current = staffList[idx];
+      const nextEmail = payload.email !== undefined ? String(payload.email).trim().toLowerCase() : current.email;
+      if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+        return sendJson(res, 400, { success: false, error: 'Valid Email Address daalein.' });
+      }
+      if (nextEmail !== current.email) {
+        const allTenants = getTenants();
+        if (allTenants.some(t => (t.email || '').toLowerCase() === nextEmail)) {
+          return sendJson(res, 409, { success: false, error: 'Ye email kisi Gym Owner account me registered hai.' });
+        }
+        for (const t of allTenants) {
+          if (getStoredStaff(t.gymId).some(s => s.id !== current.id && (s.email || '').toLowerCase() === nextEmail)) {
+            return sendJson(res, 409, { success: false, error: 'Ye email pehle se registered hai.' });
+          }
+        }
+      }
+
+      const nextRole = payload.role && ROLE_PRESETS[payload.role] && payload.role !== 'owner' ? payload.role : current.role;
+      const updated = {
+        ...current,
+        name: payload.name !== undefined ? String(payload.name).trim() || current.name : current.name,
+        email: nextEmail,
+        username: nextEmail,
+        phone: payload.phone !== undefined ? String(payload.phone).replace(/\D/g, '').slice(-10) : current.phone,
+        role: nextRole,
+        permissions: payload.permissions !== undefined
+          ? normalizePermissionsForRole(nextRole, payload.permissions)
+          : normalizePermissionsForRole(nextRole, current.permissions),
+        status: payload.status === 'Disabled' ? 'Disabled' : 'Active'
+      };
+      if (payload.password && String(payload.password).trim().length >= 4) {
+        updated.passwordHash = hashPassword(String(payload.password).trim());
+      }
+      staffList[idx] = updated;
+      saveStoredStaff(gymId, staffList);
+      return sendJson(res, 200, { success: true, staff: sanitizeStaffForPublic(updated) });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  if (pathname === '/api/staff/delete' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageStaff')) return;
+    try {
+      const { id } = await readJsonBody(req);
+      const updated = getStoredStaff(gymId).filter(s => s.id !== id);
+      saveStoredStaff(gymId, updated);
+      return sendJson(res, 200, { success: true });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   if (pathname === '/api/members' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'addEditMembers')) return;
     try {
       const member = await readJsonBody(req);
+      member.createdBy = member.createdBy || tenantAuth.actorName || 'Owner';
       const members = getStoredMembers(gymId);
       const isNew = !members.some(m => m.id === member.id);
       const filtered = members.filter(m => m.id !== member.id);
@@ -2020,7 +2394,8 @@ const server = http.createServer(async (req, res) => {
           planName: member.planName || 'Membership',
           amount: parseFloat(member.feesPaid) || 0,
           mode: member.paymentMode || 'UPI',
-          date: member.joinDate || getTodayStrIST()
+          date: member.joinDate || getTodayStrIST(),
+          collectedBy: tenantAuth.actorName || 'Owner'
         });
         saveStoredPayments(gymId, payments);
       }
@@ -2033,6 +2408,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/members/update' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'addEditMembers')) return;
     try {
       const payload = await readJsonBody(req);
       const members = getStoredMembers(gymId);
@@ -2058,6 +2434,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/members/renew' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'collectFees')) return;
     try {
       const { memberId, planId, planName, newExpiryDate, feesTotal, amountPaid, paymentMode, payDate } = await readJsonBody(req);
       const members = getStoredMembers(gymId);
@@ -2087,7 +2464,8 @@ const server = http.createServer(async (req, res) => {
           planName: member.planName,
           amount: paidNum,
           mode: member.paymentMode,
-          date: payDate || getTodayStrIST()
+          date: payDate || getTodayStrIST(),
+          collectedBy: tenantAuth.actorName || 'Owner'
         };
         payments.unshift(paymentRecord);
         saveStoredPayments(gymId, payments);
@@ -2100,6 +2478,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/members/pay-due' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'collectFees')) return;
     try {
       const { memberId, amountPaid, paymentMode, payDate } = await readJsonBody(req);
       const members = getStoredMembers(gymId);
@@ -2122,7 +2501,8 @@ const server = http.createServer(async (req, res) => {
         planName: member.planName,
         amount: amt,
         mode: paymentMode || 'UPI',
-        date: payDate || getTodayStrIST()
+        date: payDate || getTodayStrIST(),
+        collectedBy: tenantAuth.actorName || 'Owner'
       };
       payments.unshift(paymentRecord);
       saveStoredPayments(gymId, payments);
@@ -2135,15 +2515,18 @@ const server = http.createServer(async (req, res) => {
 
   // Payments History Ledger
   if (pathname === '/api/payments' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, ['viewDashboardRevenue', 'viewDailyReports', 'collectFees', 'manageExpenses'])) return;
     return sendJson(res, 200, getStoredPayments(gymId));
   }
 
   // Walk-In Enquiries CRM CRUD
   if (pathname === '/api/enquiries' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, ['manageEnquiries', 'viewMembers'])) return;
     return sendJson(res, 200, getStoredEnquiries(gymId));
   }
 
   if (pathname === '/api/enquiries' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageEnquiries')) return;
     try {
       const payload = await readJsonBody(req);
       if (!payload.name || !payload.phone) {
@@ -2170,6 +2553,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/enquiries/update' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageEnquiries')) return;
     try {
       const { id, status, followUpDate, notes } = await readJsonBody(req);
       const enquiries = getStoredEnquiries(gymId);
@@ -2186,6 +2570,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/enquiries/delete' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageEnquiries')) return;
     try {
       const { id } = await readJsonBody(req);
       const updated = getStoredEnquiries(gymId).filter(e => e.id !== id);
@@ -2197,6 +2582,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/members/clear' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'deleteMembers')) return;
     saveStoredMembers(gymId, []);
     saveStoredAttendance(gymId, []);
     broadcastToClients(gymId, { type: 'DATABASE_CLEARED', timestamp: new Date().toISOString() });
@@ -2204,6 +2590,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/members/delete' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'deleteMembers')) return;
     try {
       const { memberId } = await readJsonBody(req);
       if (!memberId) return sendJson(res, 400, { success: false, error: 'memberId required' });
@@ -2217,6 +2604,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/settings' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageSettings')) return;
     try {
       const payload = await readJsonBody(req);
       const current = getStoredSettings(gymId);
@@ -2244,6 +2632,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/attendance/clear-floor' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageAttendance')) return;
     const attendance = getStoredAttendance(gymId);
     const todayStr = getTodayStrIST();
     const currentTimeStr = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true });
@@ -2264,6 +2653,7 @@ const server = http.createServer(async (req, res) => {
 
   // WhatsApp Endpoints
   if (pathname === '/api/whatsapp/send-test' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageSettings')) return;
     try {
       const payload = await readJsonBody(req);
       const settings = getStoredSettings(gymId);
@@ -2290,6 +2680,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/whatsapp/trigger-daily' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['addEditMembers', 'collectFees', 'manageEnquiries', 'manageSettings'])) return;
     try {
       const summary = await processDailyWhatsAppReminders(gymId, true);
       return sendJson(res, 200, summary);
@@ -2299,6 +2690,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/whatsapp/send-single' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['addEditMembers', 'collectFees', 'manageEnquiries'])) return;
     try {
       const payload = await readJsonBody(req);
       const settings = getStoredSettings(gymId);
@@ -2323,6 +2715,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/whatsapp/send-custom' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['addEditMembers', 'collectFees', 'manageEnquiries', 'manageDietPlans'])) return;
     try {
       const { phone, message, title } = await readJsonBody(req);
       const settings = getStoredSettings(gymId);
@@ -2349,12 +2742,15 @@ const server = http.createServer(async (req, res) => {
 
   // Expenses CRUD & Bulk Import
   if (pathname === '/api/expenses' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, ['manageExpenses', 'viewDailyReports'])) return;
     return sendJson(res, 200, getStoredExpenses(gymId));
   }
 
   if (pathname === '/api/expenses' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageExpenses')) return;
     try {
       const expense = await readJsonBody(req);
+      expense.createdBy = expense.createdBy || tenantAuth.actorName || 'Owner';
       if (!expense.id) expense.id = 'exp-' + Date.now();
       if (!expense.date) expense.date = getTodayStrIST();
       const expenses = getStoredExpenses(gymId);
@@ -2368,6 +2764,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/expenses/delete' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageExpenses')) return;
     try {
       const { expenseId } = await readJsonBody(req);
       const updated = getStoredExpenses(gymId).filter(e => e.id !== expenseId);
@@ -2380,6 +2777,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pathname === '/api/expenses/bulk-import' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, 'manageExpenses')) return;
     try {
       const payload = await readJsonBody(req);
       const incoming = Array.isArray(payload) ? payload : (payload.expenses || []);
@@ -2508,7 +2906,8 @@ async function startGymDeskServer() {
         attendance: getStoredAttendance(id),
         expenses: getStoredExpenses(id),
         payments: getStoredPayments(id),
-        enquiries: getStoredEnquiries(id)
+        enquiries: getStoredEnquiries(id),
+        staff: getStoredStaff(id)
       })
     });
   }
