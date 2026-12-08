@@ -381,7 +381,8 @@ function getTenantPaths(gymId) {
     settingsFile: path.join(dir, 'settings.json'),
     paymentsFile: path.join(dir, 'payments.json'),
     enquiriesFile: path.join(dir, 'enquiries.json'),
-    staffFile: path.join(dir, 'staff.json')
+    staffFile: path.join(dir, 'staff.json'),
+    auditLogsFile: path.join(dir, 'audit_logs.json')
   };
 }
 
@@ -943,6 +944,45 @@ function sanitizeStaffForPublic(s) {
   if (!s) return null;
   const { passwordHash, ...safe } = s;
   return safe;
+}
+
+function getStoredAuditLogs(gymId) {
+  const p = getTenantPaths(gymId);
+  if (fs.existsSync(p.auditLogsFile)) {
+    try { return JSON.parse(fs.readFileSync(p.auditLogsFile, 'utf8')); } catch (e) {}
+  }
+  return [];
+}
+
+function saveStoredAuditLogs(gymId, logs) {
+  const p = getTenantPaths(gymId);
+  const trimmed = Array.isArray(logs) ? logs.slice(0, 500) : [];
+  fs.writeFileSync(p.auditLogsFile, JSON.stringify(trimmed, null, 2), 'utf8');
+  mongoStore.enqueue(`audit_logs:${p.gymId}`, () => mongoStore.syncTenantArray('audit_logs', p.gymId, trimmed));
+}
+
+function recordAuditLog(gymId, authOrActor, entry) {
+  try {
+    const actorName = typeof authOrActor === 'string'
+      ? authOrActor
+      : (authOrActor?.actorName || 'Owner');
+    const actorRole = typeof authOrActor === 'string'
+      ? 'system'
+      : (authOrActor?.staffRole || authOrActor?.role || 'owner');
+    const logs = getStoredAuditLogs(gymId);
+    logs.unshift({
+      id: 'aud-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      date: getTodayStrIST(),
+      time: new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: true }),
+      actorName,
+      actorRole,
+      action: entry.action || 'Activity',
+      target: entry.target || '',
+      amount: entry.amount !== undefined && entry.amount !== null ? Number(entry.amount) : null,
+      details: entry.details || ''
+    });
+    saveStoredAuditLogs(gymId, logs);
+  } catch (e) {}
 }
 
 // ==========================================
@@ -2230,6 +2270,75 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // Public Member Self-Portal Lookup (Single member by ID or exact 10-digit phone, tenant-scoped)
+  if (pathname === '/api/member-portal/lookup' && req.method === 'POST') {
+    const access = isTenantAccessAllowed(gymId);
+    if (!access.allowed) {
+      return sendJson(res, 403, { success: false, code: access.reason, error: access.message });
+    }
+    try {
+      const payload = await readJsonBody(req);
+      const clean = String(payload.query || '').trim();
+      const digits = clean.replace(/\D/g, '').slice(-10);
+      if (!clean) return sendJson(res, 400, { success: false, error: 'Member ID ya Registered Mobile Number daalein.' });
+
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => {
+        const idOk = String(m.id || '').toLowerCase() === clean.toLowerCase();
+        const mDigits = String(m.phone || '').replace(/\D/g, '').slice(-10);
+        return idOk || (digits.length === 10 && mDigits === digits);
+      });
+
+      if (!member) {
+        return sendJson(res, 404, { success: false, error: 'Is ID ya Mobile number se koi member nahi mila.' });
+      }
+
+      const settings = getStoredSettings(gymId);
+      const attendance = getStoredAttendance(gymId)
+        .filter(a => a.memberId === member.id)
+        .slice(0, 20);
+      const payments = getStoredPayments(gymId)
+        .filter(p => p.memberId === member.id)
+        .slice(0, 20);
+
+      const safeMember = {
+        id: member.id,
+        name: member.name,
+        phone: member.phone,
+        photo: member.photo || '',
+        planName: member.planName,
+        joinDate: member.joinDate,
+        expiryDate: member.expiryDate,
+        feesTotal: member.feesTotal || 0,
+        feesPaid: member.feesPaid || 0,
+        status: member.status || 'Active',
+        frozenAt: member.frozenAt || '',
+        freezeReason: member.freezeReason || '',
+        assignedTrainerName: member.assignedTrainerName || '',
+        isPtMember: !!member.isPtMember,
+        dietPlanKey: member.dietPlanKey || 'fat-loss',
+        progressLogs: Array.isArray(member.progressLogs) ? member.progressLogs.slice(0, 20) : []
+      };
+
+      return sendJson(res, 200, {
+        success: true,
+        gym: {
+          gymId,
+          gymName: settings.gymName || 'GymDesk',
+          phone: settings.phone || '',
+          address: settings.address || '',
+          morningTiming: settings.morningTiming || '',
+          eveningTiming: settings.eveningTiming || ''
+        },
+        member: safeMember,
+        attendance,
+        payments
+      });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
   // All remaining tenant CRM routes require Owner/Staff Auth + Active Subscription
   const isProtectedTenantRoute =
     pathname.startsWith('/api/members') ||
@@ -2239,7 +2348,9 @@ const server = http.createServer(async (req, res) => {
     pathname.startsWith('/api/enquiries') ||
     pathname.startsWith('/api/settings') ||
     pathname.startsWith('/api/whatsapp') ||
-    pathname.startsWith('/api/staff');
+    pathname.startsWith('/api/staff') ||
+    pathname.startsWith('/api/trainers') ||
+    pathname.startsWith('/api/audit-logs');
 
   let tenantAuth = null;
   if (isProtectedTenantRoute) {
@@ -2251,6 +2362,24 @@ const server = http.createServer(async (req, res) => {
     if (!access.allowed) {
       return sendJson(res, 403, { success: false, code: access.reason, error: access.message });
     }
+  }
+
+  // Trainers list & Audit Logs endpoints
+  if (pathname === '/api/trainers' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, ['viewMembers', 'addEditMembers', 'manageDietPlans', 'manageStaff'])) return;
+    const tenant = getTenantRecord(gymId);
+    const staffTrainers = getStoredStaff(gymId)
+      .filter(s => s.status !== 'Disabled' && (s.role === 'trainer' || s.role === 'manager'))
+      .map(s => ({ id: s.id, name: s.name, role: s.role }));
+    if (tenant) {
+      staffTrainers.unshift({ id: 'owner', name: `${tenant.ownerName || 'Owner'} (Head Coach)`, role: 'owner' });
+    }
+    return sendJson(res, 200, { success: true, trainers: staffTrainers });
+  }
+
+  if (pathname === '/api/audit-logs' && req.method === 'GET') {
+    if (!requirePermission(res, tenantAuth, ['manageStaff', 'viewDailyReports'])) return;
+    return sendJson(res, 200, { success: true, logs: getStoredAuditLogs(gymId) });
   }
 
   // Staff Users & Role Permissions CRUD (Owner / manageStaff only)
@@ -2306,6 +2435,11 @@ const server = http.createServer(async (req, res) => {
       };
       staffList.unshift(newStaff);
       saveStoredStaff(gymId, staffList);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Staff Added',
+        target: `${name} (${role})`,
+        details: email
+      });
       return sendJson(res, 200, { success: true, staff: sanitizeStaffForPublic(newStaff) });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2355,6 +2489,11 @@ const server = http.createServer(async (req, res) => {
       }
       staffList[idx] = updated;
       saveStoredStaff(gymId, staffList);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Staff Updated',
+        target: `${updated.name} (${updated.role})`,
+        details: `Status: ${updated.status}`
+      });
       return sendJson(res, 200, { success: true, staff: sanitizeStaffForPublic(updated) });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2401,6 +2540,12 @@ const server = http.createServer(async (req, res) => {
       }
 
       broadcastToClients(gymId, { type: 'MEMBER_ADDED', data: member, timestamp: new Date().toISOString() });
+      recordAuditLog(gymId, tenantAuth, {
+        action: isNew ? 'New Admission' : 'Member Saved',
+        target: `${member.name} (${member.id})`,
+        amount: parseFloat(member.feesPaid) || 0,
+        details: `${member.planName || 'Plan'} • ${member.paymentMode || 'UPI'}`
+      });
       return sendJson(res, 200, { success: true, member });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2423,10 +2568,18 @@ const server = http.createServer(async (req, res) => {
         age: payload.age !== undefined ? (parseInt(payload.age) || members[idx].age) : members[idx].age,
         dob: payload.dob !== undefined ? payload.dob : members[idx].dob,
         notes: payload.notes !== undefined ? payload.notes : members[idx].notes,
-        photo: payload.photo !== undefined ? String(payload.photo || '') : (members[idx].photo || '')
+        photo: payload.photo !== undefined ? String(payload.photo || '') : (members[idx].photo || ''),
+        assignedTrainerId: payload.assignedTrainerId !== undefined ? payload.assignedTrainerId : (members[idx].assignedTrainerId || ''),
+        assignedTrainerName: payload.assignedTrainerName !== undefined ? payload.assignedTrainerName : (members[idx].assignedTrainerName || ''),
+        isPtMember: payload.isPtMember !== undefined ? !!payload.isPtMember : !!members[idx].isPtMember,
+        ptFee: payload.ptFee !== undefined ? (parseFloat(payload.ptFee) || 0) : (members[idx].ptFee || 0)
       };
       members[idx] = updated;
       saveStoredMembers(gymId, members);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Member Edited',
+        target: `${updated.name} (${updated.id})`
+      });
       return sendJson(res, 200, { success: true, member: updated });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2471,6 +2624,12 @@ const server = http.createServer(async (req, res) => {
         saveStoredPayments(gymId, payments);
       }
 
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Plan Renewed',
+        target: `${member.name} (${member.id})`,
+        amount: paidNum,
+        details: `${member.planName} • Valid till ${member.expiryDate}`
+      });
       return sendJson(res, 200, { success: true, member, payment: paymentRecord });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
@@ -2507,7 +2666,126 @@ const server = http.createServer(async (req, res) => {
       payments.unshift(paymentRecord);
       saveStoredPayments(gymId, payments);
 
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Due Collected',
+        target: `${member.name} (${member.id})`,
+        amount: amt,
+        details: paymentMode || 'UPI'
+      });
       return sendJson(res, 200, { success: true, member, payment: paymentRecord });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Freeze / Unfreeze Membership (auto-extends expiry date by frozen days)
+  if (pathname === '/api/members/freeze' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['addEditMembers', 'collectFees'])) return;
+    try {
+      const { memberId, action, reason, extraDays } = await readJsonBody(req);
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => m.id === memberId);
+      if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      const todayStr = getTodayStrIST();
+      let daysExtended = 0;
+
+      if (action === 'unfreeze') {
+        const autoDays = member.frozenAt ? Math.max(1, getDaysDiff(todayStr, member.frozenAt) * -1) : 1;
+        daysExtended = (extraDays !== undefined && Number(extraDays) >= 0) ? parseInt(extraDays, 10) : autoDays;
+        const baseExp = member.expiryDate && member.expiryDate >= todayStr ? member.expiryDate : todayStr;
+        member.expiryDate = addDaysToDateStr(baseExp, daysExtended);
+        member.status = 'Active';
+        if (!Array.isArray(member.freezeHistory)) member.freezeHistory = [];
+        member.freezeHistory.unshift({
+          frozenAt: member.frozenAt || todayStr,
+          unfrozenAt: todayStr,
+          daysExtended,
+          reason: member.freezeReason || ''
+        });
+        member.frozenAt = '';
+        member.freezeReason = '';
+      } else {
+        member.status = 'Frozen';
+        member.frozenAt = todayStr;
+        member.freezeReason = reason ? String(reason).trim() : 'Out of station / Hold';
+      }
+
+      saveStoredMembers(gymId, members);
+      recordAuditLog(gymId, tenantAuth, {
+        action: action === 'unfreeze' ? 'Membership Resumed' : 'Membership Frozen',
+        target: `${member.name} (${member.id})`,
+        details: action === 'unfreeze' ? `Extended +${daysExtended}d -> ${member.expiryDate}` : (member.freezeReason || 'Paused')
+      });
+      return sendJson(res, 200, { success: true, member, daysExtended });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Body Measurements & Transformation Progress Log
+  if (pathname === '/api/members/progress' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['addEditMembers', 'manageDietPlans'])) return;
+    try {
+      const payload = await readJsonBody(req);
+      const { memberId } = payload;
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => m.id === memberId);
+      if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      const weightKg = parseFloat(payload.weightKg);
+      if (isNaN(weightKg) || weightKg <= 0) {
+        return sendJson(res, 400, { success: false, error: 'Valid Weight (kg) daalein.' });
+      }
+      const heightCm = parseFloat(payload.heightCm) || 0;
+      const bmi = heightCm > 0 ? Number((weightKg / Math.pow(heightCm / 100, 2)).toFixed(1)) : null;
+
+      const entry = {
+        id: 'prog-' + Date.now(),
+        date: payload.date || getTodayStrIST(),
+        weightKg,
+        heightCm: heightCm || null,
+        bmi,
+        bodyFatPct: payload.bodyFatPct ? parseFloat(payload.bodyFatPct) : null,
+        chestIn: payload.chestIn ? parseFloat(payload.chestIn) : null,
+        waistIn: payload.waistIn ? parseFloat(payload.waistIn) : null,
+        armsIn: payload.armsIn ? parseFloat(payload.armsIn) : null,
+        notes: payload.notes ? String(payload.notes).trim() : '',
+        loggedBy: tenantAuth.actorName || 'Owner'
+      };
+
+      if (!Array.isArray(member.progressLogs)) member.progressLogs = [];
+      member.progressLogs.unshift(entry);
+      saveStoredMembers(gymId, members);
+
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Body Progress Logged',
+        target: `${member.name} (${member.id})`,
+        details: `${weightKg} kg${bmi ? ' • BMI ' + bmi : ''}`
+      });
+      return sendJson(res, 200, { success: true, member, entry });
+    } catch (err) {
+      return sendJson(res, 400, { success: false, error: err.message });
+    }
+  }
+
+  // Assign Diet/Workout Plan Key to Member (visible in Member Self-Portal)
+  if (pathname === '/api/members/assign-diet' && req.method === 'POST') {
+    if (!requirePermission(res, tenantAuth, ['manageDietPlans', 'addEditMembers'])) return;
+    try {
+      const { memberId, dietPlanKey } = await readJsonBody(req);
+      const members = getStoredMembers(gymId);
+      const member = members.find(m => m.id === memberId);
+      if (!member) return sendJson(res, 404, { success: false, error: 'Member nahi mila' });
+
+      member.dietPlanKey = dietPlanKey || 'fat-loss';
+      saveStoredMembers(gymId, members);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Diet Plan Assigned',
+        target: `${member.name} (${member.id})`,
+        details: member.dietPlanKey
+      });
+      return sendJson(res, 200, { success: true, member });
     } catch (err) {
       return sendJson(res, 400, { success: false, error: err.message });
     }
@@ -2594,8 +2872,14 @@ const server = http.createServer(async (req, res) => {
     try {
       const { memberId } = await readJsonBody(req);
       if (!memberId) return sendJson(res, 400, { success: false, error: 'memberId required' });
-      const updated = getStoredMembers(gymId).filter(m => m.id !== memberId);
+      const members = getStoredMembers(gymId);
+      const targetMember = members.find(m => m.id === memberId);
+      const updated = members.filter(m => m.id !== memberId);
       saveStoredMembers(gymId, updated);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Member Deleted',
+        target: `${targetMember ? targetMember.name : memberId} (${memberId})`
+      });
       broadcastToClients(gymId, { type: 'MEMBER_DELETED', data: { memberId }, timestamp: new Date().toISOString() });
       return sendJson(res, 200, { success: true, message: 'Member deleted successfully' });
     } catch (err) {
@@ -2756,6 +3040,12 @@ const server = http.createServer(async (req, res) => {
       const expenses = getStoredExpenses(gymId);
       expenses.unshift(expense);
       saveStoredExpenses(gymId, expenses);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Expense Added',
+        target: expense.title || 'Expense',
+        amount: parseFloat(expense.amount) || 0,
+        details: expense.category || 'Other'
+      });
       broadcastToClients(gymId, { type: 'EXPENSE_ADDED', data: expense });
       return sendJson(res, 200, { success: true, expense });
     } catch (err) {
@@ -2767,8 +3057,14 @@ const server = http.createServer(async (req, res) => {
     if (!requirePermission(res, tenantAuth, 'manageExpenses')) return;
     try {
       const { expenseId } = await readJsonBody(req);
+      const existingExp = getStoredExpenses(gymId).find(e => e.id === expenseId);
       const updated = getStoredExpenses(gymId).filter(e => e.id !== expenseId);
       saveStoredExpenses(gymId, updated);
+      recordAuditLog(gymId, tenantAuth, {
+        action: 'Expense Deleted',
+        target: existingExp ? existingExp.title : expenseId,
+        amount: existingExp ? (parseFloat(existingExp.amount) || 0) : null
+      });
       broadcastToClients(gymId, { type: 'EXPENSE_DELETED', data: { expenseId } });
       return sendJson(res, 200, { success: true, message: 'Expense deleted successfully' });
     } catch (err) {
@@ -2833,6 +3129,8 @@ const server = http.createServer(async (req, res) => {
     safePath = '/admin.html';
   } else if (safePath === '/punch') {
     safePath = '/punch.html';
+  } else if (safePath === '/member') {
+    safePath = '/member.html';
   }
 
   const filePath = path.join(__dirname, safePath);
@@ -2907,7 +3205,8 @@ async function startGymDeskServer() {
         expenses: getStoredExpenses(id),
         payments: getStoredPayments(id),
         enquiries: getStoredEnquiries(id),
-        staff: getStoredStaff(id)
+        staff: getStoredStaff(id),
+        auditLogs: getStoredAuditLogs(id)
       })
     });
   }

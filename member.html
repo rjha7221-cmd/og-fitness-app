@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>GymDesk | Member Self-Portal (Validity, Attendance, Diet &amp; Progress)</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <meta name="theme-color" content="#FD630A">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { max-width: 100%; overflow-x: clip; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .btn-solar {
+      background: linear-gradient(115deg, #FD853F 0%, #FD630A 55%, #D44F02 100%);
+      color: #fff;
+    }
+    .mp-tab-btn.active {
+      background: #FFF7ED;
+      color: #EA580C;
+      border-color: #FDBA74;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Top Brand Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="icon.svg" alt="GymDesk" class="w-9 h-9 rounded-xl shadow-sm shrink-0">
+        <div class="min-w-0">
+          <h1 id="mp-gym-name" class="text-base sm:text-lg font-extrabold text-slate-900 leading-none truncate">GymDesk Member Portal</h1>
+          <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mt-0.5">Validity • Receipts • Diet • Progress</p>
+        </div>
+      </div>
+      <a id="mp-punch-link" href="/punch.html" class="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-xs font-bold shrink-0 transition">
+        <i class="fa-solid fa-fingerprint mr-1"></i>Punch Desk
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 w-full max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
+
+    <!-- Lookup Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+      <div>
+        <span class="text-[10px] font-bold uppercase tracking-wider text-orange-600">Member Self-Service</span>
+        <h2 class="text-lg font-extrabold text-slate-900 mt-0.5">Check Your Membership &amp; Workout Plan</h2>
+        <p class="text-xs text-slate-500">Apna Member ID (e.g. <span class="font-mono font-semibold">GD-1001</span>) ya Registered 10-Digit Mobile Number daalein.</p>
+      </div>
+
+      <form onsubmit="handleMemberPortalLookup(event)" class="flex flex-col sm:flex-row gap-2.5">
+        <input type="text" id="mp-query-input" required placeholder="Member ID ya 10-digit Phone Number..." class="flex-1 bg-slate-50 border border-slate-200 focus:border-orange-500 focus:bg-white rounded-xl px-4 py-2.5 text-sm font-mono focus:outline-none">
+        <button type="submit" id="mp-lookup-btn" class="btn-solar px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm flex items-center justify-center gap-2 shrink-0">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <span>Check My Profile</span>
+        </button>
+      </form>
+
+      <div id="mp-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
+    </section>
+
+    <!-- Loaded Member Profile -->
+    <div id="mp-profile-wrap" class="hidden space-y-5">
+
+      <!-- Profile Hero Card -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-16 h-16 rounded-2xl bg-orange-50 border-2 border-orange-200 overflow-hidden flex items-center justify-center shrink-0">
+              <img id="mp-photo" src="" alt="Member" class="w-full h-full object-cover hidden">
+              <span id="mp-initials" class="text-xl font-black text-orange-600">M</span>
+            </div>
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 id="mp-name" class="text-xl font-extrabold text-slate-900 truncate">-</h3>
+                <span id="mp-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Active</span>
+              </div>
+              <div class="text-xs text-slate-500 font-mono" id="mp-subline">-</div>
+              <div id="mp-trainer-row" class="hidden text-xs font-semibold text-orange-700"></div>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-left sm:text-right shrink-0">
+            <div class="text-[10px] font-bold uppercase text-slate-400">Valid Until</div>
+            <div id="mp-expiry" class="text-base font-black text-slate-900 font-mono">-</div>
+            <div id="mp-days-left" class="text-[11px] font-bold text-emerald-600">-</div>
+          </div>
+        </div>
+
+        <div id="mp-frozen-banner" class="hidden p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-800 font-semibold"></div>
+        <div id="mp-due-banner" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center justify-between"></div>
+      </section>
+
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button type="button" onclick="switchMpTab('receipts')" data-mp-tab="receipts" class="mp-tab-btn active px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold transition">🧾 Receipts</button>
+        <button type="button" onclick="switchMpTab('attendance')" data-mp-tab="attendance" class="mp-tab-btn px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold transition">🕒 Attendance</button>
+        <button type="button" onclick="switchMpTab('diet')" data-mp-tab="diet" class="mp-tab-btn px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold transition">🥗 Diet &amp; Workout</button>
+        <button type="button" onclick="switchMpTab('progress')" data-mp-tab="progress" class="mp-tab-btn px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold transition">📉 Progress</button>
+      </div>
+
+      <!-- Tab Content -->
+      <section id="mp-panel-receipts" class="mp-panel bg-white rounded-2xl border border-slate-200 p-5 space-y-3"></section>
+      <section id="mp-panel-attendance" class="mp-panel hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-3"></section>
+      <section id="mp-panel-diet" class="mp-panel hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-3"></section>
+      <section id="mp-panel-progress" class="mp-panel hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-3"></section>
+
+      <!-- Gym Contact Card -->
+      <section class="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <span class="font-bold text-slate-900" id="mp-gym-footer-name">GymDesk</span>
+          <span id="mp-gym-timings" class="block text-[11px] text-slate-500 mt-0.5"></span>
+        </div>
+        <div class="font-mono font-bold text-slate-800" id="mp-gym-phone"></div>
+      </section>
+    </div>
+
+  </main>
+
+  <script>
+    const DIET_PLANS = {
+      'fat-loss': {
+        title: 'Fat Loss & Lean Toning Plan',
+        calories: '1,650 - 1,850 kcal/day | High Protein',
+        items: [
+          'Breakfast: 4 Egg Whites / 150g Paneer Bhurji + Oats + Black Coffee',
+          'Lunch: 150g Chicken / Dal + Brown Rice/2 Roti + Green Salad',
+          'Pre-Workout: 1 Banana + Black Coffee',
+          'Dinner: Grilled Paneer/Chicken/Soya Chunks + Stir-fry Veggies'
+        ]
+      },
+      'muscle-bulking': {
+        title: 'Clean Muscle Gain & Strength Plan',
+        calories: '2,600 - 2,900 kcal/day | Calorie Surplus',
+        items: [
+          'Breakfast: 4 Whole Eggs / Peanut Butter Banana Shake + Oats',
+          'Lunch: 200g Chicken/Paneer + Rice + Curd + 2 Roti',
+          'Post-Workout: Whey Protein + Boiled Potatoes / Banana',
+          'Dinner: Paneer/Chicken/Dal + Sweet Potato + Milk before sleep'
+        ]
+      },
+      'beginner-routine': {
+        title: '3-Day Full Body Beginner Workout',
+        calories: 'Mon / Wed / Fri • 45-55 Min Session',
+        items: [
+          'Warmup: 8 Min Brisk Walk / Cycling + Dynamic Stretching',
+          'Compound: Squats 3x12, Pushups/Chest Press 3x12, Lat Pulldown 3x12',
+          'Core & Finish: Shoulder Press 3x12, Plank 3x30s, 10 Min Incline Walk'
+        ]
+      },
+      'ppl-split': {
+        title: '6-Day Push / Pull / Legs Hypertrophy Split',
+        calories: 'Mon-Sat • High Intensity Split',
+        items: [
+          'Push (Mon/Thu): Bench Press, Incline DB Press, OHP, Lateral Raises, Triceps',
+          'Pull (Tue/Fri): Pullups/Lat Pulldown, Barbell Row, Face Pulls, Bicep Curls',
+          'Legs (Wed/Sat): Squats, Romanian Deadlift, Leg Press, Calf Raises, Core'
+        ]
+      }
+    };
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const activeGymId = urlParams.get('gym') || 'og-fitness';
+    const punchLink = document.getElementById('mp-punch-link');
+    if (punchLink) punchLink.href = `/punch.html?gym=${encodeURIComponent(activeGymId)}`;
+
+    function esc(v) {
+      return String(v || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    function switchMpTab(tab) {
+      document.querySelectorAll('[data-mp-tab]').forEach(b => b.classList.toggle('active', b.getAttribute('data-mp-tab') === tab));
+      document.querySelectorAll('.mp-panel').forEach(p => p.classList.toggle('hidden', p.id !== `mp-panel-${tab}`));
+    }
+
+    async function handleMemberPortalLookup(e) {
+      if (e) e.preventDefault();
+      const q = document.getElementById('mp-query-input')?.value.trim();
+      const errEl = document.getElementById('mp-error');
+      const btn = document.getElementById('mp-lookup-btn');
+      if (errEl) errEl.classList.add('hidden');
+      if (!q) return;
+
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking...'; }
+      try {
+        const res = await fetch(`/api/member-portal/lookup?gym=${encodeURIComponent(activeGymId)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Gym-Id': activeGymId },
+          body: JSON.stringify({ query: q })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Record nahi mila');
+        renderMemberPortal(data);
+      } catch (err) {
+        if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i><span>Check My Profile</span>'; }
+      }
+    }
+
+    function renderMemberPortal({ gym, member, attendance, payments }) {
+      document.getElementById('mp-profile-wrap')?.classList.remove('hidden');
+      document.getElementById('mp-gym-name').textContent = gym.gymName || 'GymDesk Member Portal';
+      document.getElementById('mp-gym-footer-name').textContent = gym.gymName || 'GymDesk';
+      document.getElementById('mp-gym-timings').textContent = `Morning: ${gym.morningTiming || '-'} • Evening: ${gym.eveningTiming || '-'}`;
+      document.getElementById('mp-gym-phone').textContent = gym.phone ? `📞 +91 ${gym.phone}` : '';
+
+      const photoEl = document.getElementById('mp-photo');
+      const initEl = document.getElementById('mp-initials');
+      const initials = (member.name || 'M').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase();
+      if (member.photo) {
+        photoEl.src = member.photo;
+        photoEl.classList.remove('hidden');
+        initEl.classList.add('hidden');
+      } else {
+        photoEl.classList.add('hidden');
+        initEl.textContent = initials;
+        initEl.classList.remove('hidden');
+      }
+
+      document.getElementById('mp-name').textContent = member.name;
+      document.getElementById('mp-subline').textContent = `${member.id} • ${member.planName || 'Membership'} • +91 ${member.phone}`;
+      document.getElementById('mp-expiry').textContent = member.expiryDate || '-';
+
+      const trainerRow = document.getElementById('mp-trainer-row');
+      if (member.assignedTrainerName) {
+        trainerRow.textContent = `🏋️ Coach: ${member.assignedTrainerName}${member.isPtMember ? ' • PT Active' : ''}`;
+        trainerRow.classList.remove('hidden');
+      } else {
+        trainerRow.classList.add('hidden');
+      }
+
+      const today = new Date(); today.setHours(0,0,0,0);
+      const exp = new Date((member.expiryDate || '') + 'T00:00:00');
+      const daysLeft = isNaN(exp.getTime()) ? 0 : Math.ceil((exp - today) / 86400000);
+      const statusBadge = document.getElementById('mp-status-badge');
+      const daysEl = document.getElementById('mp-days-left');
+      const frozenBanner = document.getElementById('mp-frozen-banner');
+
+      if (member.status === 'Frozen') {
+        statusBadge.textContent = '❄️ Frozen / Hold';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200';
+        daysEl.textContent = 'Validity Paused';
+        daysEl.className = 'text-[11px] font-bold text-sky-600';
+        frozenBanner.textContent = `❄️ Aapki membership ${member.frozenAt || ''} se hold par hai (${member.freezeReason || 'Freeze'}). Resume hone par frozen din automatic add honge.`;
+        frozenBanner.classList.remove('hidden');
+      } else {
+        frozenBanner.classList.add('hidden');
+        if (daysLeft < 0) {
+          statusBadge.textContent = 'Expired';
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
+          daysEl.textContent = `Expired ${Math.abs(daysLeft)}d ago`;
+          daysEl.className = 'text-[11px] font-bold text-rose-600';
+        } else if (daysLeft <= 2) {
+          statusBadge.textContent = `Expiring in ${daysLeft}d`;
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200';
+          daysEl.textContent = `${daysLeft} days left`;
+          daysEl.className = 'text-[11px] font-bold text-amber-600';
+        } else {
+          statusBadge.textContent = 'Active';
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          daysEl.textContent = `${daysLeft} days left`;
+          daysEl.className = 'text-[11px] font-bold text-emerald-600';
+        }
+      }
+
+      const due = Math.max(0, (Number(member.feesTotal) || 0) - (Number(member.feesPaid) || 0));
+      const dueBanner = document.getElementById('mp-due-banner');
+      if (due > 0) {
+        dueBanner.innerHTML = `<span>⚠️ Pending Balance Fee: <b class="font-mono">₹${due.toLocaleString('en-IN')}</b></span><span class="text-[11px]">Reception desk par clear karein</span>`;
+        dueBanner.classList.remove('hidden');
+      } else {
+        dueBanner.classList.add('hidden');
+      }
+
+      // 1. Receipts Panel
+      document.getElementById('mp-panel-receipts').innerHTML = `
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Payment History &amp; Receipts</h4>
+        ${payments.length ? payments.map(p => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-slate-900">${esc(p.type || 'Fee Payment')} &bull; ${esc(p.planName || '')}</div>
+              <div class="text-[11px] text-slate-500 font-mono">${esc(p.date)} &bull; Mode: ${esc(p.mode || 'UPI')}</div>
+            </div>
+            <div class="font-mono font-black text-emerald-700 text-sm">₹${(Number(p.amount) || 0).toLocaleString('en-IN')}</div>
+          </div>
+        `).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Koi payment receipt record nahi mila.</div>'}
+      `;
+
+      // 2. Attendance Panel
+      document.getElementById('mp-panel-attendance').innerHTML = `
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Recent Gym Check-Ins (Last 20)</h4>
+        ${attendance.length ? attendance.map(a => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-mono font-bold text-slate-800">${esc(a.date)}</span>
+            <span class="font-mono text-slate-600">In: <b>${esc(a.checkInTime)}</b>${a.checkOutTime ? ' | Out: <b>' + esc(a.checkOutTime) + '</b>' : ' • On Floor'}</span>
+          </div>
+        `).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Abhi tak koi attendance punch record nahi hua.</div>'}
+      `;
+
+      // 3. Diet & Workout Panel
+      const plan = DIET_PLANS[member.dietPlanKey] || DIET_PLANS['fat-loss'];
+      document.getElementById('mp-panel-diet').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-orange-600">Assigned Plan</div>
+            <h4 class="text-base font-extrabold text-slate-900">${esc(plan.title)}</h4>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${esc(plan.calories)}</span>
+        </div>
+        <ul class="space-y-2 text-xs text-slate-700">
+          ${plan.items.map(it => `<li class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium">${esc(it)}</li>`).join('')}
+        </ul>
+      `;
+
+      // 4. Body Progress Panel
+      const logs = member.progressLogs || [];
+      document.getElementById('mp-panel-progress').innerHTML = `
+        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Body Measurements &amp; Weight Progress</h4>
+        ${logs.length ? logs.map(l => `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-slate-800">${esc(l.date)}</span>
+              <span class="font-mono font-black text-orange-600">${esc(l.weightKg)} kg${l.bmi ? ' • BMI ' + esc(l.bmi) : ''}</span>
+            </div>
+            <div class="text-[11px] text-slate-500">
+              ${l.bodyFatPct ? `Body Fat: ${esc(l.bodyFatPct)}% &bull; ` : ''}${l.chestIn ? `Chest: ${esc(l.chestIn)}" &bull; ` : ''}${l.waistIn ? `Waist: ${esc(l.waistIn)}" &bull; ` : ''}${l.armsIn ? `Arms: ${esc(l.armsIn)}"` : ''}
+            </div>
+            ${l.notes ? `<div class="text-[11px] text-slate-600 italic">${esc(l.notes)}</div>` : ''}
+          </div>
+        `).join('') : '<div class="text-xs text-slate-400 py-4 text-center">Trainer se apna Weight &amp; Body Measurement record karwayein — yahan chart &amp; progress dikhega.</div>'}
+      `;
+    }
+
+    const preQuery = urlParams.get('id') || urlParams.get('q');
+    if (preQuery) {
+      document.getElementById('mp-query-input').value = preQuery;
+      handleMemberPortalLookup();
+    }
+  </script>
+</body>
+</html>

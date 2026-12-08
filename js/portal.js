@@ -433,9 +433,14 @@ function getCurrentTimeFormatted() {
 }
 
 // 4. Expiry Watchdog & WhatsApp Reminder Engine
+function isMemberFrozen(m) {
+  return String(m?.status || '').trim().toLowerCase() === 'frozen';
+}
+
 function getExpiringMembers(targetDays = 2) {
   const members = getMembers();
   return members.filter(m => {
+    if (isMemberFrozen(m)) return false;
     const days = getDaysRemaining(m.expiryDate);
     return days === targetDays || (targetDays === 2 && days > 0 && days <= 2);
   });
@@ -443,7 +448,7 @@ function getExpiringMembers(targetDays = 2) {
 
 function getExpiredMembers() {
   const members = getMembers();
-  return members.filter(m => getDaysRemaining(m.expiryDate) < 0);
+  return members.filter(m => !isMemberFrozen(m) && getDaysRemaining(m.expiryDate) < 0);
 }
 
 function buildWhatsAppExpiryMessage(member) {
@@ -643,6 +648,10 @@ function punchAttendance(memberId) {
     showNotification(`Goodbye! ${member.name} punched OUT at ${currentTime}`, 'info');
   } else {
     // Punch IN
+    if (isMemberFrozen(member)) {
+      showNotification(`❄️ ${member.name} ki membership Frozen (Hold) par hai! Check-in se pehle Unfreeze karein.`, 'warning');
+      return null;
+    }
     const daysLeft = getDaysRemaining(member.expiryDate);
     const isExpired = daysLeft < 0;
 
@@ -1167,6 +1176,9 @@ function renderMembersTable(
   // 2. Status Filter
   if (statusFilter !== 'all') {
     members = members.filter(m => {
+      const frozen = isMemberFrozen(m);
+      if (statusFilter === 'frozen') return frozen;
+      if (frozen) return false;
       const days = getDaysRemaining(m.expiryDate);
       if (statusFilter === 'expiring') return days > 0 && days <= 2;
       if (statusFilter === 'expired') return days < 0;
@@ -1212,9 +1224,12 @@ function renderMembersTable(
   }
 
   tbody.innerHTML = members.map(m => {
+    const frozen = isMemberFrozen(m);
     const days = getDaysRemaining(m.expiryDate);
     let statusBadge = '';
-    if (days < 0) {
+    if (frozen) {
+      statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 border border-sky-200">❄️ Frozen</span>';
+    } else if (days < 0) {
       statusBadge = '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">Expired</span>';
     } else if (days <= 2) {
       statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">2 Days Left</span>`;
@@ -1223,6 +1238,8 @@ function renderMembersTable(
     }
 
     const due = Math.max(0, (m.feesTotal || 0) - (m.feesPaid || 0));
+    const trainerTag = m.assignedTrainerName ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-semibold">🏋️ ${_escHtml(m.assignedTrainerName)}</span>` : '';
+    const ptTag = m.isPtMember ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold">PT${m.ptFee ? ` ₹${m.ptFee}` : ''}</span>` : '';
 
     return `
       <tr data-member-id="${m.id}" class="border-b border-slate-100 hover:bg-slate-50/80 transition">
@@ -1230,16 +1247,17 @@ function renderMembersTable(
         <td class="py-3.5 px-4">
           <div class="flex items-center gap-2.5">
             <div class="w-8 h-8 rounded-full bg-orange-50 border border-orange-200 overflow-hidden flex items-center justify-center text-[11px] font-bold text-orange-600 flex-shrink-0">
-              ${m.photo ? `<img src="${m.photo}" alt="${m.name}" class="w-full h-full object-cover">` : (m.name || 'M').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+              ${m.photo ? `<img src="${m.photo}" alt="${_escHtml(m.name)}" class="w-full h-full object-cover">` : (m.name || 'M').split(/\s+/).filter(Boolean).map(n => n[0]).join('').slice(0, 2).toUpperCase()}
             </div>
             <div>
-              <div class="text-xs sm:text-sm font-bold text-slate-900">${m.name}</div>
+              <div class="text-xs sm:text-sm font-bold text-slate-900">${_escHtml(m.name)}</div>
               <div class="text-[11px] text-slate-500 font-mono">+91 ${m.phone}</div>
+              ${(trainerTag || ptTag) ? `<div class="flex items-center gap-1 flex-wrap mt-0.5">${trainerTag}${ptTag}</div>` : ''}
             </div>
           </div>
         </td>
         <td class="py-3.5 px-4">
-          <div class="text-xs font-semibold text-slate-800">${m.planName}</div>
+          <div class="text-xs font-semibold text-slate-800">${_escHtml(m.planName)}</div>
           <div class="text-[11px] text-slate-500">Valid: <span class="font-mono text-slate-700 font-medium">${m.expiryDate}</span></div>
         </td>
         <td class="py-3.5 px-4">${statusBadge}</td>
@@ -1248,12 +1266,18 @@ function renderMembersTable(
           ${due > 0 ? `<div class="text-[10px] text-red-600 font-bold">Due: ₹${due}</div>` : `<div class="text-[10px] text-emerald-600 font-semibold">Paid in full</div>`}
         </td>
         <td class="py-3.5 px-4 text-right">
-          <div class="flex items-center justify-end gap-1.5">
+          <div class="flex items-center justify-end gap-1.5 flex-wrap">
             ${hasClientPermission('collectFees') ? `
             <button onclick="openRenewDueModal('${m.id}', '${due > 0 ? 'due' : 'renew'}')" title="Renew Plan / Collect Due" class="w-8 h-8 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-arrows-rotate text-xs"></i>
             </button>` : ''}
             ${hasClientPermission('addEditMembers') ? `
+            <button onclick="openFreezeMemberModal('${m.id}')" title="${frozen ? 'Unfreeze & Resume Plan' : 'Freeze / Hold Plan'}" class="w-8 h-8 rounded-lg ${frozen ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'} border flex items-center justify-center transition shadow-sm">
+              <i class="fa-solid ${frozen ? 'fa-play' : 'fa-snowflake'} text-xs"></i>
+            </button>
+            <button onclick="openProgressModal('${m.id}')" title="Body Progress & BMI Tracker" class="w-8 h-8 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 flex items-center justify-center transition shadow-sm">
+              <i class="fa-solid fa-weight-scale text-xs"></i>
+            </button>
             <button onclick="openEditMemberModal('${m.id}')" title="Edit Member" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 flex items-center justify-center transition shadow-sm">
               <i class="fa-solid fa-pen-to-square text-xs"></i>
             </button>` : ''}
@@ -1541,6 +1565,8 @@ function renderDailyReportForDate(dateStr) {
       `).join('');
     }
   }
+
+  if (typeof loadAuditLogs === 'function') loadAuditLogs();
 }
 
 const ALL_PRINT_MODES = ['print-report', 'print-id-card', 'print-standee', 'print-receipt', 'print-diet'];
@@ -2142,6 +2168,13 @@ document.addEventListener('DOMContentLoaded', () => {
       const feesPaid = !isNaN(parsedPaid) ? parsedPaid : feesTotal;
       const photo = document.getElementById('form-photo-data')?.value || '';
       const notes = document.getElementById('form-notes')?.value.trim() || '';
+      const trainerSel = document.getElementById('form-trainer-select');
+      const assignedTrainerId = trainerSel?.value || '';
+      const assignedTrainerName = (assignedTrainerId && trainerSel?.selectedOptions?.[0])
+        ? trainerSel.selectedOptions[0].dataset.name || trainerSel.selectedOptions[0].textContent.replace(/\s*\(.*?\)\s*$/, '').trim()
+        : '';
+      const isPtMember = !!document.getElementById('form-is-pt')?.checked;
+      const ptFee = isPtMember ? (parseFloat(document.getElementById('form-pt-fee')?.value) || 0) : 0;
 
       const newMember = {
         id: newId,
@@ -2158,6 +2191,10 @@ document.addEventListener('DOMContentLoaded', () => {
         feesTotal,
         feesPaid,
         status: 'Active',
+        assignedTrainerId,
+        assignedTrainerName,
+        isPtMember,
+        ptFee,
         notes,
         photo
       };
@@ -2199,11 +2236,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
       newMemberForm.reset();
       if (typeof clearMemberPhoto === 'function') clearMemberPhoto('add');
+      document.getElementById('form-pt-fee-wrap')?.classList.add('hidden');
       if (joinDateInput) joinDateInput.value = TODAY_STR;
       if (feesInput) feesInput.dataset.auto = 'true';
       updateExpiryDate(true);
 
       renderAllViews();
+      if (typeof renderTrainerPtSummary === 'function') renderTrainerPtSummary();
+      if (typeof loadAuditLogs === 'function') loadAuditLogs();
 
       // Show generated ID pass modal
       showMemberIdCard(newId);
@@ -2931,6 +2971,11 @@ function populateDietMemberSelect() {
 
 function onDietMemberSelected(memberId) {
   currentDietMemberId = memberId;
+  const member = getMembers().find(m => m.id === memberId);
+  if (member?.dietPlanKey && DIET_WORKOUT_PLANS[member.dietPlanKey]) {
+    selectDietTemplate(member.dietPlanKey);
+    return;
+  }
   renderDietPlanCanvas();
 }
 
@@ -3129,6 +3174,9 @@ async function sendSelectedDietWhatsApp() {
   msg += `\n_Stay disciplined, track your progress daily!_ 💪🔥\n` +
     `- Team ${gymName}`;
 
+  if (typeof _syncDietPlanToMemberServer === 'function') {
+    _syncDietPlanToMemberServer(member.id, currentDietPlanKey, true);
+  }
   await sendCustomWhatsAppMessage(member.phone, msg, `${plan.title} for ${member.name}`);
 }
 
@@ -4136,6 +4184,8 @@ async function startWorkspaceRuntime() {
   await loadGymSettings();
   renderAllViews();
   loadStaffUsers();
+  if (typeof loadTrainersList === 'function') loadTrainersList();
+  if (typeof loadAuditLogs === 'function') loadAuditLogs();
   initRealtimeSync();
   setupDeskStandeeQr();
 }
@@ -4606,6 +4656,7 @@ function openEditMemberModal(memberId) {
     return;
   }
 
+  if (typeof populateTrainerSelects === 'function') populateTrainerSelects();
   document.getElementById('edit-m-id').value = member.id;
   document.getElementById('edit-m-name').value = member.name || '';
   document.getElementById('edit-m-phone').value = member.phone || '';
@@ -4613,6 +4664,14 @@ function openEditMemberModal(memberId) {
   document.getElementById('edit-m-age').value = member.age || '';
   document.getElementById('edit-m-dob').value = member.dob || '';
   document.getElementById('edit-m-notes').value = member.notes || '';
+  const trEl = document.getElementById('edit-m-trainer');
+  if (trEl) trEl.value = member.assignedTrainerId || '';
+  const ptCheckEl = document.getElementById('edit-m-is-pt');
+  const ptFeeEl = document.getElementById('edit-m-pt-fee');
+  const ptWrapEl = document.getElementById('edit-m-pt-fee-wrap');
+  if (ptCheckEl) ptCheckEl.checked = !!member.isPtMember;
+  if (ptFeeEl) ptFeeEl.value = member.ptFee || '';
+  if (ptWrapEl) ptWrapEl.classList.toggle('hidden', !member.isPtMember);
   _applyMemberPhotoUi('edit', member.photo || '');
 
   document.getElementById('edit-member-modal')?.classList.add('active');
@@ -4632,6 +4691,13 @@ async function handleEditMemberSubmit(e) {
   const dob = document.getElementById('edit-m-dob')?.value || '';
   const notes = document.getElementById('edit-m-notes')?.value.trim() || '';
   const photo = document.getElementById('edit-m-photo-data')?.value || '';
+  const trSel = document.getElementById('edit-m-trainer');
+  const assignedTrainerId = trSel?.value || '';
+  const assignedTrainerName = (assignedTrainerId && trSel?.selectedOptions?.[0])
+    ? trSel.selectedOptions[0].dataset.name || trSel.selectedOptions[0].textContent.replace(/\s*\(.*?\)\s*$/, '').trim()
+    : '';
+  const isPtMember = !!document.getElementById('edit-m-is-pt')?.checked;
+  const ptFee = isPtMember ? (parseFloat(document.getElementById('edit-m-pt-fee')?.value) || 0) : 0;
 
   if (!id || !name || !phone) {
     showNotification('Name aur Phone zaroori hai.', 'warning');
@@ -4649,6 +4715,10 @@ async function handleEditMemberSubmit(e) {
         gender,
         age: ageVal ? Number(ageVal) : '',
         dob,
+        assignedTrainerId,
+        assignedTrainerName,
+        isPtMember,
+        ptFee,
         notes,
         photo
       })
@@ -4664,6 +4734,8 @@ async function handleEditMemberSubmit(e) {
     }
 
     renderAllViews();
+    if (typeof renderTrainerPtSummary === 'function') renderTrainerPtSummary();
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
     closeEditMemberModal();
     showNotification(`✅ ${name} ki profile update ho gayi!`, 'success');
   } catch (err) {
@@ -5195,6 +5267,9 @@ function applyUserRolePermissions() {
   const staffCard = document.getElementById('settings-staff-card');
   if (staffCard) staffCard.classList.toggle('hidden', !hasClientPermission('manageStaff'));
 
+  const auditCard = document.getElementById('audit-log-card');
+  if (auditCard) auditCard.classList.toggle('hidden', !(hasClientPermission('manageStaff') || hasClientPermission('viewDailyReports')));
+
   const secCard = document.getElementById('settings-security-card');
   const sess = getGymSession();
   if (secCard && sess?.user && !sess.user.isOwner) {
@@ -5332,6 +5407,8 @@ async function handleStaffUserSubmit(e) {
 
     closeStaffUserModal();
     await loadStaffUsers();
+    if (typeof loadTrainersList === 'function') loadTrainersList();
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
     showNotification(id ? '✅ Staff permissions update ho gaye!' : '✅ Naya Staff account create ho gaya!', 'success');
   } catch (err) {
     if (errEl) {
@@ -5354,6 +5431,8 @@ async function toggleStaffStatus(staffId) {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || 'Update failed');
     await loadStaffUsers();
+    if (typeof loadTrainersList === 'function') loadTrainersList();
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
     showNotification(`Staff ${st.name} ab ${nextStatus} hai.`, 'info');
   } catch (err) {
     showNotification('❌ ' + err.message, 'error');
@@ -5371,11 +5450,454 @@ async function deleteStaffUser(staffId) {
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || 'Delete failed');
     await loadStaffUsers();
+    if (typeof loadTrainersList === 'function') loadTrainersList();
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
     showNotification('🗑️ Staff user delete ho gaya.', 'info');
   } catch (err) {
     showNotification('❌ ' + err.message, 'error');
   }
 }
+
+// ========================================================
+// SUPER SUITE: TRAINERS & PT, FREEZE/HOLD, BODY PROGRESS,
+// MEMBER SELF-PORTAL & STAFF AUDIT LOG
+// ========================================================
+
+let cachedTrainersList = [];
+let cachedAuditLogs = [];
+
+async function loadTrainersList() {
+  try {
+    const res = await fetch('/api/trainers');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.trainers)) {
+      cachedTrainersList = data.trainers;
+      populateTrainerSelects();
+      renderTrainerPtSummary();
+    }
+  } catch (e) {}
+}
+
+function populateTrainerSelects() {
+  const optsHtml = `<option value="">No Trainer (General Floor)</option>` + cachedTrainersList.map(t => {
+    const roleLabel = t.role === 'owner' ? 'Head Coach / Owner' : (t.role === 'manager' ? 'Manager / Coach' : 'Trainer');
+    return `<option value="${_escHtml(t.id)}" data-name="${_escHtml(t.name)}">${_escHtml(t.name)} (${roleLabel})</option>`;
+  }).join('');
+
+  ['form-trainer-select', 'edit-m-trainer'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = optsHtml;
+    if (prev && cachedTrainersList.some(t => t.id === prev)) {
+      sel.value = prev;
+    }
+  });
+}
+
+function renderTrainerPtSummary() {
+  const container = document.getElementById('trainer-pt-summary-list');
+  if (!container) return;
+
+  const members = getMembers();
+  const buckets = new Map();
+  cachedTrainersList.forEach(t => {
+    buckets.set(t.id, { id: t.id, name: t.name, role: t.role, total: 0, ptCount: 0, ptRevenue: 0 });
+  });
+
+  members.forEach(m => {
+    const tid = m.assignedTrainerId;
+    if (!tid) return;
+    if (!buckets.has(tid)) {
+      buckets.set(tid, { id: tid, name: m.assignedTrainerName || tid, role: 'trainer', total: 0, ptCount: 0, ptRevenue: 0 });
+    }
+    const b = buckets.get(tid);
+    b.total += 1;
+    if (m.isPtMember) {
+      b.ptCount += 1;
+      b.ptRevenue += Number(m.ptFee) || 0;
+    }
+  });
+
+  const rows = Array.from(buckets.values()).filter(b => b.total > 0 || cachedTrainersList.some(t => t.id === b.id));
+  if (!rows.length) {
+    container.innerHTML = `<div class="sm:col-span-2 text-xs text-slate-400 bg-slate-50 rounded-xl p-3 border border-dashed border-slate-200">No trainer assignments yet. Add Trainer staff above or assign coaches on member registration.</div>`;
+    return;
+  }
+
+  container.innerHTML = rows.map(b => `
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+      <div>
+        <div class="text-xs font-bold text-slate-900">🏋️ ${_escHtml(b.name)}</div>
+        <div class="text-[11px] text-slate-500 mt-0.5">${b.total} Member${b.total === 1 ? '' : 's'} &bull; ${b.ptCount} PT</div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs font-mono font-bold text-orange-600">${b.ptRevenue > 0 ? '₹' + b.ptRevenue.toLocaleString('en-IN') + '/mo' : 'General'}</div>
+        <div class="text-[10px] text-slate-400 uppercase font-semibold">PT Load</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// --- Membership Freeze / Hold & Unfreeze ---
+function openFreezeMemberModal(memberId) {
+  const member = getMembers().find(m => m.id === memberId);
+  if (!member) {
+    showNotification('Member nahi mila.', 'warning');
+    return;
+  }
+
+  const frozen = isMemberFrozen(member);
+  document.getElementById('freeze-m-id').value = member.id;
+  document.getElementById('freeze-action-type').value = frozen ? 'unfreeze' : 'freeze';
+
+  const titleEl = document.getElementById('freeze-modal-title');
+  const subEl = document.getElementById('freeze-modal-sub');
+  const infoEl = document.getElementById('freeze-member-info');
+  const reasonWrap = document.getElementById('freeze-reason-wrap');
+  const daysWrap = document.getElementById('unfreeze-days-wrap');
+  const daysInput = document.getElementById('unfreeze-extra-days');
+  const submitBtn = document.getElementById('freeze-submit-btn');
+
+  if (titleEl) {
+    titleEl.innerHTML = frozen
+      ? '<i class="fa-solid fa-play text-emerald-600"></i><span>Unfreeze &amp; Resume Membership</span>'
+      : '<i class="fa-solid fa-snowflake text-sky-600"></i><span>Freeze / Hold Membership</span>';
+  }
+  if (subEl) {
+    subEl.textContent = frozen
+      ? 'Plan resume karte hi frozen din expiry date me automatic extend ho jayenge.'
+      : 'Member bahar ja rahe hain to plan pause karein (expiry alerts bhi pause honge).';
+  }
+
+  const today = new Date(getTodayDateString() + 'T00:00:00');
+  let calcDays = 0;
+  if (frozen && member.frozenAt) {
+    const start = new Date(member.frozenAt + 'T00:00:00');
+    if (!isNaN(start.getTime())) {
+      calcDays = Math.max(0, Math.round((today.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+    }
+  }
+
+  if (infoEl) {
+    infoEl.innerHTML = `
+      <div><b>${_escHtml(member.name)}</b> (${_escHtml(member.id)}) &bull; ${_escHtml(member.planName)}</div>
+      <div>Current Expiry: <b class="font-mono">${_escHtml(member.expiryDate)}</b>${frozen ? ` &bull; Frozen Since: <b class="font-mono">${_escHtml(member.frozenAt || 'Today')}</b>` : ''}</div>
+      ${frozen && member.freezeReason ? `<div>Reason: <i>${_escHtml(member.freezeReason)}</i></div>` : ''}
+    `;
+  }
+
+  if (reasonWrap) reasonWrap.classList.toggle('hidden', frozen);
+  if (daysWrap) daysWrap.classList.toggle('hidden', !frozen);
+  if (daysInput) daysInput.value = frozen ? String(calcDays) : '';
+  document.getElementById('freeze-reason').value = '';
+
+  if (submitBtn) {
+    submitBtn.textContent = frozen ? 'Resume Membership & Extend Expiry' : 'Confirm Freeze / Hold';
+    submitBtn.className = frozen
+      ? 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-wider shadow-sm transition'
+      : 'w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-3 rounded-xl text-xs uppercase tracking-wider shadow-sm transition';
+  }
+
+  document.getElementById('freeze-member-modal')?.classList.remove('hidden');
+}
+
+function closeFreezeMemberModal() {
+  document.getElementById('freeze-member-modal')?.classList.add('hidden');
+}
+
+async function handleFreezeSubmit(e) {
+  e.preventDefault();
+  const memberId = document.getElementById('freeze-m-id')?.value;
+  const action = document.getElementById('freeze-action-type')?.value || 'freeze';
+  const reason = document.getElementById('freeze-reason')?.value.trim() || '';
+  const extraDaysVal = document.getElementById('unfreeze-extra-days')?.value;
+
+  if (!memberId) return;
+
+  try {
+    const payload = { memberId, action, reason };
+    if (action === 'unfreeze' && extraDaysVal !== '') {
+      payload.extraDays = Math.max(0, parseInt(extraDaysVal, 10) || 0);
+    }
+    const res = await fetch('/api/members/freeze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Action failed');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === memberId);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+    }
+
+    renderAllViews();
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
+    closeFreezeMemberModal();
+    if (action === 'freeze') {
+      showNotification(`❄️ ${data.member?.name || 'Member'} ki membership Freeze ho gayi!`, 'info');
+    } else {
+      showNotification(`✅ Membership resume! +${data.daysExtended || 0} din extend kiye gaye (Expiry: ${data.member?.expiryDate}).`, 'success');
+    }
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+// --- Body Transformation & Progress Tracker ---
+function openProgressModal(memberId) {
+  const member = getMembers().find(m => m.id === memberId);
+  if (!member) {
+    showNotification('Member nahi mila.', 'warning');
+    return;
+  }
+
+  document.getElementById('progress-m-id').value = member.id;
+  document.getElementById('progress-date').value = getTodayDateString();
+  const subEl = document.getElementById('progress-member-sub');
+  if (subEl) subEl.textContent = `${member.name} (${member.id}) • Weight, BMI & measurements`;
+
+  const logs = Array.isArray(member.progressLogs) ? member.progressLogs : [];
+  const lastLog = logs[0];
+  document.getElementById('progress-weight').value = '';
+  document.getElementById('progress-height').value = lastLog?.heightCm || '';
+  document.getElementById('progress-fat').value = '';
+  document.getElementById('progress-chest').value = '';
+  document.getElementById('progress-waist').value = '';
+  document.getElementById('progress-arms').value = '';
+  document.getElementById('progress-notes').value = '';
+
+  renderProgressHistory(member);
+  document.getElementById('progress-tracker-modal')?.classList.remove('hidden');
+}
+
+function closeProgressModal() {
+  document.getElementById('progress-tracker-modal')?.classList.add('hidden');
+}
+
+function renderProgressHistory(member) {
+  const listEl = document.getElementById('progress-history-list');
+  if (!listEl) return;
+  const logs = Array.isArray(member?.progressLogs) ? member.progressLogs : [];
+  if (!logs.length) {
+    listEl.innerHTML = `<div class="text-xs text-slate-400 text-center py-4 bg-slate-50 rounded-xl border border-dashed border-slate-200">Abhi koi body measurement record nahi hai. Upar form se pehla entry add karein!</div>`;
+    return;
+  }
+
+  listEl.innerHTML = logs.map((l, idx) => {
+    const prev = logs[idx + 1];
+    let deltaHtml = '';
+    if (prev && prev.weightKg && l.weightKg) {
+      const diff = Number((l.weightKg - prev.weightKg).toFixed(1));
+      if (diff !== 0) {
+        deltaHtml = `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${diff < 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${diff > 0 ? '+' : ''}${diff} kg</span>`;
+      }
+    }
+    const specs = [];
+    if (l.bmi) specs.push(`BMI: <b>${l.bmi}</b>`);
+    if (l.bodyFatPct) specs.push(`Fat: <b>${l.bodyFatPct}%</b>`);
+    if (l.chestIn) specs.push(`Chest: <b>${l.chestIn}"</b>`);
+    if (l.waistIn) specs.push(`Waist: <b>${l.waistIn}"</b>`);
+    if (l.armsIn) specs.push(`Arms: <b>${l.armsIn}"</b>`);
+
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="font-mono font-bold text-slate-900">${l.weightKg} kg</span>
+            ${deltaHtml}
+          </div>
+          <span class="font-mono text-[11px] text-slate-500">${_escHtml(l.date || '')}</span>
+        </div>
+        ${specs.length ? `<div class="text-[11px] text-slate-600 flex flex-wrap gap-x-2.5 gap-y-0.5">${specs.join(' &bull; ')}</div>` : ''}
+        ${l.notes ? `<div class="text-[11px] text-slate-500 italic">${_escHtml(l.notes)}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+async function handleProgressSubmit(e) {
+  e.preventDefault();
+  const memberId = document.getElementById('progress-m-id')?.value;
+  const date = document.getElementById('progress-date')?.value || getTodayDateString();
+  const weightKg = parseFloat(document.getElementById('progress-weight')?.value);
+  const heightCm = parseFloat(document.getElementById('progress-height')?.value) || '';
+  const bodyFatPct = parseFloat(document.getElementById('progress-fat')?.value) || '';
+  const chestIn = parseFloat(document.getElementById('progress-chest')?.value) || '';
+  const waistIn = parseFloat(document.getElementById('progress-waist')?.value) || '';
+  const armsIn = parseFloat(document.getElementById('progress-arms')?.value) || '';
+  const notes = document.getElementById('progress-notes')?.value.trim() || '';
+
+  if (!memberId || isNaN(weightKg) || weightKg <= 0) {
+    showNotification('Kripya valid weight (kg) daalein.', 'warning');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/members/progress', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId, date, weightKg, heightCm, bodyFatPct, chestIn, waistIn, armsIn, notes })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Failed to save progress');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === memberId);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+      renderProgressHistory(data.member);
+    }
+
+    document.getElementById('progress-weight').value = '';
+    document.getElementById('progress-fat').value = '';
+    document.getElementById('progress-chest').value = '';
+    document.getElementById('progress-waist').value = '';
+    document.getElementById('progress-arms').value = '';
+    document.getElementById('progress-notes').value = '';
+
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
+    showNotification(`📊 Progress logged! Weight: ${weightKg} kg${data.entry?.bmi ? ` • BMI: ${data.entry.bmi}` : ''}`, 'success');
+  } catch (err) {
+    showNotification('❌ ' + err.message, 'error');
+  }
+}
+
+// --- Member Self-Portal Links ---
+function getMemberPortalUrl(member) {
+  const gymId = getActiveGymId();
+  const base = `${window.location.origin}/member.html?gym=${encodeURIComponent(gymId)}`;
+  return member?.id ? `${base}&id=${encodeURIComponent(member.id)}` : base;
+}
+
+function openMemberPortalForCurrentCard() {
+  const member = getMembers().find(m => m.id === currentActiveCardMemberId);
+  const url = getMemberPortalUrl(member);
+  window.open(url, '_blank');
+}
+
+async function copyMemberPortalLink() {
+  const member = getMembers().find(m => m.id === currentActiveCardMemberId);
+  const url = getMemberPortalUrl(member);
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+      showNotification('🔗 Member Self-Portal link copied! Member ko WhatsApp par bhej sakte hain.', 'success');
+      return;
+    }
+  } catch (e) {}
+  window.prompt('Member Self-Portal Link:', url);
+}
+
+// --- Diet Plan Server Assignment ---
+async function _syncDietPlanToMemberServer(memberId, planKey, silent = false) {
+  if (!memberId || !planKey) return false;
+  try {
+    const res = await fetch('/api/members/assign-diet', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ memberId, dietPlanKey: planKey })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Assign failed');
+
+    const members = getMembers();
+    const idx = members.findIndex(m => m.id === memberId);
+    if (idx !== -1 && data.member) {
+      members[idx] = data.member;
+      saveMembers(members);
+    }
+    if (!silent) {
+      showNotification(`✅ Plan "${DIET_WORKOUT_PLANS[planKey]?.title || planKey}" saved to member's Self-Portal!`, 'success');
+    }
+    if (typeof loadAuditLogs === 'function') loadAuditLogs();
+    return true;
+  } catch (err) {
+    if (!silent) showNotification('❌ ' + err.message, 'error');
+    return false;
+  }
+}
+
+async function assignCurrentDietToMember() {
+  if (!currentDietMemberId) {
+    showNotification('Kripya pehle Target Member select karein!', 'warning');
+    return;
+  }
+  await _syncDietPlanToMemberServer(currentDietMemberId, currentDietPlanKey, false);
+}
+
+// --- Staff Activity & Cash Audit Log ---
+async function loadAuditLogs(showToast = false) {
+  const listEl = document.getElementById('audit-log-list');
+  if (!listEl || !(hasClientPermission('manageStaff') || hasClientPermission('viewDailyReports'))) return;
+  try {
+    const res = await fetch('/api/audit-logs');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.logs)) {
+      cachedAuditLogs = data.logs;
+      renderAuditLogs();
+      if (showToast) showNotification('🔄 Audit trail refreshed!', 'info');
+    }
+  } catch (e) {}
+}
+
+function renderAuditLogs() {
+  const listEl = document.getElementById('audit-log-list');
+  const actorFilter = document.getElementById('audit-log-actor-filter');
+  if (!listEl) return;
+
+  if (actorFilter) {
+    const prev = actorFilter.value || 'all';
+    const actors = Array.from(new Set(cachedAuditLogs.map(l => l.actorName).filter(Boolean)));
+    actorFilter.innerHTML = `<option value="all">All Staff &amp; Owner</option>` +
+      actors.map(a => `<option value="${_escHtml(a)}">${_escHtml(a)}</option>`).join('');
+    if (prev && (prev === 'all' || actors.includes(prev))) {
+      actorFilter.value = prev;
+    }
+  }
+
+  const chosenActor = actorFilter?.value || 'all';
+  const filtered = chosenActor === 'all'
+    ? cachedAuditLogs
+    : cachedAuditLogs.filter(l => l.actorName === chosenActor);
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">Abhi koi staff activity record nahi hai.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.slice(0, 60).map(l => {
+    const hasAmount = Number(l.amount) > 0;
+    const roleTag = l.actorRole ? `<span class="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 text-[10px] font-bold uppercase">${_escHtml(l.actorRole)}</span>` : '';
+    return `
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div class="space-y-0.5 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-slate-900">${_escHtml(l.action || 'Action')}</span>
+            ${l.target ? `<span class="text-slate-700 font-semibold">&bull; ${_escHtml(l.target)}</span>` : ''}
+            ${hasAmount ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold text-[10px]">₹${Number(l.amount).toLocaleString('en-IN')}</span>` : ''}
+          </div>
+          <div class="text-[11px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+            <span>By <b>${_escHtml(l.actorName || 'Owner')}</b></span>
+            ${roleTag}
+            ${l.details ? `<span>&bull; ${_escHtml(l.details)}</span>` : ''}
+          </div>
+        </div>
+        <div class="text-[11px] font-mono text-slate-500 shrink-0">
+          ${_escHtml(l.date || '')}${l.time ? ' • ' + _escHtml(l.time) : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
 
 
 
