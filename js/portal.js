@@ -362,7 +362,12 @@ function saveAttendance(records) {
 }
 
 function getPlans() {
-  return JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.PLANS)) || '[]');
+  try {
+    const saved = JSON.parse(localStorage.getItem(tenantKey(DB_KEYS.PLANS)) || 'null');
+    if (Array.isArray(saved) && saved.length > 0) return saved;
+  } catch (e) {}
+  const settingsPlans = getGymSettings()?.plans;
+  return (Array.isArray(settingsPlans) && settingsPlans.length > 0) ? settingsPlans : DEFAULT_PLANS;
 }
 
 function getPayments() {
@@ -406,9 +411,11 @@ function calculateRevenueForDate(dateStr) {
 }
 
 function getDaysRemaining(expiryDateStr) {
-  const today = new Date(TODAY_STR);
-  today.setHours(0, 0, 0, 0);
-  const expiry = new Date(expiryDateStr);
+  if (!expiryDateStr) return 0;
+  const today = new Date(getTodayDateString() + 'T00:00:00');
+  const expiryRaw = String(expiryDateStr).trim();
+  const expiry = new Date(expiryRaw.length === 10 ? expiryRaw + 'T00:00:00' : expiryRaw);
+  if (isNaN(expiry.getTime())) return 0;
   expiry.setHours(0, 0, 0, 0);
   const diffTime = expiry.getTime() - today.getTime();
   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -584,8 +591,14 @@ function exportAttendanceToCSV() {
 
 // 6. QR Attendance Punch Engine
 function punchAttendance(memberId) {
+  const cleanInput = String(memberId || '').trim();
+  const inDigits = cleanInput.replace(/\D/g, '').slice(-10);
   const members = getMembers();
-  const member = members.find(m => m.id.toLowerCase() === memberId.toLowerCase() || m.phone === memberId);
+  const member = members.find(m => {
+    const idMatch = String(m.id || '').toLowerCase() === cleanInput.toLowerCase();
+    const mDigits = String(m.phone || '').replace(/\D/g, '').slice(-10);
+    return idMatch || (inDigits.length >= 10 && mDigits === inDigits) || String(m.phone || '') === cleanInput;
+  });
 
   if (!member) {
     showNotification('Member not found with ID or Phone: ' + memberId, 'error');
@@ -1519,22 +1532,21 @@ function renderDailyReportForDate(dateStr) {
   }
 }
 
-function downloadDailyReportPDF() {
-  document.body.classList.remove('print-standee', 'print-id-card');
-  document.body.classList.add('print-report');
+const ALL_PRINT_MODES = ['print-report', 'print-id-card', 'print-standee', 'print-receipt', 'print-diet'];
+
+function _triggerPrintMode(modeClass) {
+  document.body.classList.remove(...ALL_PRINT_MODES);
+  document.body.classList.add(modeClass);
   window.print();
-  setTimeout(() => {
-    document.body.classList.remove('print-report');
-  }, 1000);
+  setTimeout(() => document.body.classList.remove(modeClass), 1000);
+}
+
+function downloadDailyReportPDF() {
+  _triggerPrintMode('print-report');
 }
 
 function printMemberIdCard() {
-  document.body.classList.remove('print-standee', 'print-report');
-  document.body.classList.add('print-id-card');
-  window.print();
-  setTimeout(() => {
-    document.body.classList.remove('print-id-card');
-  }, 1000);
+  _triggerPrintMode('print-id-card');
 }
 
 function exportDailyReportCSV() {
@@ -1656,6 +1668,18 @@ function exportDailyReportCSV() {
 // ----------------------------------------------------
 // Settings & Profile Management Engine
 // ----------------------------------------------------
+function _syncPlanSelectOptions(plans) {
+  const select = document.getElementById('form-plan-select');
+  if (!select || !Array.isArray(plans) || !plans.length) return;
+  const currentVal = select.value;
+  select.innerHTML = plans.map(p =>
+    `<option value="${p.id}">${p.name} (₹${(Number(p.price) || 0).toLocaleString('en-IN')})</option>`
+  ).join('');
+  if (currentVal && plans.some(p => p.id === currentVal)) {
+    select.value = currentVal;
+  }
+}
+
 async function loadGymSettings() {
   let settings = getGymSettings();
   try {
@@ -1665,10 +1689,16 @@ async function loadGymSettings() {
       if (apiSettings && typeof apiSettings === 'object') {
         settings = { ...settings, ...apiSettings };
         saveGymSettingsToStorage(settings);
+        if (Array.isArray(apiSettings.plans) && apiSettings.plans.length > 0) {
+          localStorage.setItem(tenantKey(DB_KEYS.PLANS), JSON.stringify(apiSettings.plans));
+        }
       }
     }
   } catch(e){}
 
+  if (Array.isArray(settings.plans) && settings.plans.length > 0) {
+    _syncPlanSelectOptions(settings.plans);
+  }
   applyGymSettings(settings);
 }
 
@@ -1876,7 +1906,13 @@ async function saveGymSettings() {
   };
 
   saveGymSettingsToStorage(updatedSettings);
+  _syncPlanSelectOptions(plans);
   applyGymSettings(updatedSettings);
+
+  const curSess = getGymSession();
+  if (curSess) {
+    setGymSession({ ...curSess, gymName, ownerName });
+  }
 
   // Send to backend
   try {
@@ -2028,30 +2064,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (joinDateInput) joinDateInput.value = TODAY_STR;
 
-  function updateExpiryDate() {
+  function updateExpiryDate(forceFeeSync = false) {
     const plans = getPlans();
     const selectedPlanId = planSelect?.value;
     const plan = plans.find(p => p.id === selectedPlanId);
     if (!plan || !joinDateInput?.value) return;
 
-    const joinDate = new Date(joinDateInput.value);
-    joinDate.setDate(joinDate.getDate() + plan.durationDays);
+    const joinDate = new Date(joinDateInput.value + 'T00:00:00');
+    if (isNaN(joinDate.getTime())) return;
+    joinDate.setDate(joinDate.getDate() + (Number(plan.durationDays || plan.days) || 30));
 
     const y = joinDate.getFullYear();
     const m = String(joinDate.getMonth() + 1).padStart(2, '0');
     const d = String(joinDate.getDate()).padStart(2, '0');
     if (expiryDateInput) expiryDateInput.value = `${y}-${m}-${d}`;
 
-    if (feesInput && (!feesInput.value || feesInput.dataset.auto === 'true')) {
+    if (feesInput && (forceFeeSync || !feesInput.value || feesInput.dataset.auto !== 'false')) {
       feesInput.value = plan.price;
       feesInput.dataset.auto = 'true';
       if (paidInput) paidInput.value = plan.price;
     }
   }
 
-  if (planSelect) planSelect.addEventListener('change', updateExpiryDate);
-  if (joinDateInput) joinDateInput.addEventListener('change', updateExpiryDate);
-  updateExpiryDate();
+  if (feesInput) {
+    feesInput.dataset.auto = 'true';
+    feesInput.addEventListener('input', () => {
+      feesInput.dataset.auto = 'false';
+    });
+  }
+  if (planSelect) planSelect.addEventListener('change', () => updateExpiryDate(true));
+  if (joinDateInput) joinDateInput.addEventListener('change', () => updateExpiryDate(false));
+  updateExpiryDate(true);
 
   if (newMemberForm) {
     newMemberForm.addEventListener('submit', async (e) => {
@@ -2079,6 +2122,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const parsedPaid = parseFloat(paidInput.value);
       const feesPaid = !isNaN(parsedPaid) ? parsedPaid : feesTotal;
       const photo = document.getElementById('form-photo-data')?.value || '';
+      const notes = document.getElementById('form-notes')?.value.trim() || '';
 
       const newMember = {
         id: newId,
@@ -2095,7 +2139,7 @@ document.addEventListener('DOMContentLoaded', () => {
         feesTotal,
         feesPaid,
         status: 'Active',
-        notes: '',
+        notes,
         photo
       };
 
@@ -2137,7 +2181,8 @@ document.addEventListener('DOMContentLoaded', () => {
       newMemberForm.reset();
       if (typeof clearMemberPhoto === 'function') clearMemberPhoto('add');
       if (joinDateInput) joinDateInput.value = TODAY_STR;
-      updateExpiryDate();
+      if (feesInput) feesInput.dataset.auto = 'true';
+      updateExpiryDate(true);
 
       renderAllViews();
 
@@ -2257,8 +2302,7 @@ function startQrScanner() {
       }
     ).catch(err => {
       console.warn('Camera start error / no camera permission:', err);
-      const notice = document.getElementById('camera-permission-notice');
-      if (notice) notice.style.display = 'block';
+      showNotification('Camera access nahi mila! Browser camera permission allow karein ya Member ID se punch karein.', 'warning');
     });
   } catch (err) {
     console.warn('QR scanner init exception:', err);
@@ -2401,12 +2445,7 @@ async function setupDeskStandeeQr() {
 }
 
 function printTableStandee() {
-  document.body.classList.remove('print-report', 'print-id-card');
-  document.body.classList.add('print-standee');
-  window.print();
-  setTimeout(() => {
-    document.body.classList.remove('print-standee');
-  }, 1000);
+  _triggerPrintMode('print-standee');
 }
 
 // ========================================================
@@ -2535,10 +2574,7 @@ function openReceiptModalForCurrentCard() {
 }
 
 function printReceipt() {
-  document.body.classList.remove('print-report', 'print-id-card', 'print-standee', 'print-diet');
-  document.body.classList.add('print-receipt');
-  window.print();
-  setTimeout(() => document.body.classList.remove('print-receipt'), 1000);
+  _triggerPrintMode('print-receipt');
 }
 
 async function sendReceiptViaWhatsApp() {
@@ -3022,10 +3058,7 @@ function renderDietPlanCanvas() {
 }
 
 function printSelectedDietPlan() {
-  document.body.classList.remove('print-report', 'print-id-card', 'print-standee', 'print-receipt');
-  document.body.classList.add('print-diet');
-  window.print();
-  setTimeout(() => document.body.classList.remove('print-diet'), 1000);
+  _triggerPrintMode('print-diet');
 }
 
 async function sendSelectedDietWhatsApp() {
@@ -4877,7 +4910,7 @@ function convertEnquiryToMember(id) {
 
   const nameInput = document.getElementById('form-name');
   const phoneInput = document.getElementById('form-phone');
-  const planSelect = document.getElementById('form-plan');
+  const planSelect = document.getElementById('form-plan-select');
   const notesInput = document.getElementById('form-notes');
 
   if (nameInput) nameInput.value = enq.name || '';
